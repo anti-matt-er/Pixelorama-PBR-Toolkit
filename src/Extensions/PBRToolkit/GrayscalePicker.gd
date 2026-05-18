@@ -37,7 +37,6 @@ func _set_slider_style() -> void:
 func _setup_swatches() -> void:
 	var template_normal_style: StyleBoxFlat = swatch_template_button.get_theme_stylebox("normal")
 	var template_pressed_style: StyleBoxFlat = swatch_template_button.get_theme_stylebox("pressed")
-	var empty_style := StyleBoxEmpty.new()
 	
 	for i in range(ceili(slider.max_value / float(SWATCH_STEP)) + 1):
 		var gray := float(i * SWATCH_STEP) / slider.max_value 
