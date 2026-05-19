@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://cxmi3px2lanw3" path="res://src/Extensions/PBRToolkit/PBRPreviewContainer.gd" id="1_3lcye"]
 [ext_resource type="Script" uid="uid://tfdhqto6j5j0" path="res://src/UI/Nodes/Sliders/ValueSlider.gd" id="3_aq8s4"]
-[ext_resource type="PackedScene" uid="uid://tfxams5mx4pg" path="res://src/Extensions/PBRToolkit/PBRPreviewCube.tscn" id="3_tkadt"]
+[ext_resource type="PackedScene" uid="uid://tfxams5mx4pg" path="res://src/Extensions/PBRToolkit/PBRPreviewMesh.tscn" id="3_tkadt"]
 
 [sub_resource type="Environment" id="Environment_aa0gb"]
 ambient_light_source = 2
@@ -66,10 +66,10 @@ stretch = true
 transparent_bg = true
 handle_input_locally = false
 canvas_item_default_texture_filter = 0
-size = Vector2i(304, 100)
+size = Vector2i(300, 100)
 render_target_update_mode = 4
 
-[node name="PBRPreviewCube" parent="VBox/HBox/PreviewContainer/PreviewViewportContainer/SubViewport" unique_id=297023072 instance=ExtResource("3_tkadt")]
+[node name="PBRPreviewMesh" parent="VBox/HBox/PreviewContainer/PreviewViewportContainer/SubViewport" unique_id=297023072 instance=ExtResource("3_tkadt")]
 unique_name_in_owner = true
 
 [node name="Light" type="DirectionalLight3D" parent="VBox/HBox/PreviewContainer/PreviewViewportContainer/SubViewport" unique_id=2017978391]
@@ -87,13 +87,37 @@ fov = 30.0
 near = 0.001
 far = 20.0
 
-[node name="ButtonsContainer" type="VBoxContainer" parent="VBox/HBox" unique_id=2080322278]
+[node name="ButtonsMargin" type="MarginContainer" parent="VBox/HBox" unique_id=1492071079]
+layout_mode = 2
+theme_override_constants/margin_left = 2
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 2
+theme_override_constants/margin_bottom = 2
+
+[node name="ButtonsContainer" type="VBoxContainer" parent="VBox/HBox/ButtonsMargin" unique_id=2080322278]
 layout_mode = 2
 
-[node name="PreviewResetButton" type="TextureButton" parent="VBox/HBox/ButtonsContainer" unique_id=793417868]
+[node name="PreviewResetButton" type="TextureButton" parent="VBox/HBox/ButtonsMargin/ButtonsContainer" unique_id=793417868]
 unique_name_in_owner = true
 layout_mode = 2
+tooltip_text = "Reset the camera"
 accessibility_name = "Reset camera"
+
+[node name="Spacer" type="Control" parent="VBox/HBox/ButtonsMargin/ButtonsContainer" unique_id=600352836]
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+
+[node name="PreviewPlaneButton" type="TextureButton" parent="VBox/HBox/ButtonsMargin/ButtonsContainer" unique_id=1458597529]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Preview as a flat plane"
+accessibility_name = "Preview plane"
+
+[node name="PreviewCubeButton" type="TextureButton" parent="VBox/HBox/ButtonsMargin/ButtonsContainer" unique_id=1520374245]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Preview as a cube"
+accessibility_name = "Preview cube"
 
 [node name="CelSelectionContainer" type="FoldableContainer" parent="VBox" unique_id=1858149766]
 layout_mode = 2
@@ -119,10 +143,14 @@ size_flags_horizontal = 3
 [node name="AlbedoLayerButton" type="TextureButton" parent="VBox/CelSelectionContainer/VBox/Albedo" unique_id=190710019]
 unique_name_in_owner = true
 layout_mode = 2
+tooltip_text = "Create layer for Albedo"
+accessibility_name = "Create albedo layer"
 
 [node name="AlbedoGroupButton" type="TextureButton" parent="VBox/CelSelectionContainer/VBox/Albedo" unique_id=254958081]
 unique_name_in_owner = true
 layout_mode = 2
+tooltip_text = "Create group for Albedo"
+accessibility_name = "Create albedo group"
 
 [node name="Metallic" type="HBoxContainer" parent="VBox/CelSelectionContainer/VBox" unique_id=323814586]
 layout_mode = 2
@@ -141,10 +169,14 @@ size_flags_horizontal = 3
 [node name="MetallicLayerButton" type="TextureButton" parent="VBox/CelSelectionContainer/VBox/Metallic" unique_id=183318450]
 unique_name_in_owner = true
 layout_mode = 2
+tooltip_text = "Create layer for Metallic"
+accessibility_name = "Create metallic layer"
 
 [node name="MetallicGroupButton" type="TextureButton" parent="VBox/CelSelectionContainer/VBox/Metallic" unique_id=344177190]
 unique_name_in_owner = true
 layout_mode = 2
+tooltip_text = "Create group for Metallic"
+accessibility_name = "Create metallic group"
 
 [node name="Roughness" type="HBoxContainer" parent="VBox/CelSelectionContainer/VBox" unique_id=783590676]
 layout_mode = 2
@@ -163,10 +195,14 @@ size_flags_horizontal = 3
 [node name="RoughnessLayerButton" type="TextureButton" parent="VBox/CelSelectionContainer/VBox/Roughness" unique_id=895917769]
 unique_name_in_owner = true
 layout_mode = 2
+tooltip_text = "Create layer for Roughness"
+accessibility_name = "Create roughness layer"
 
 [node name="RoughnessGroupButton" type="TextureButton" parent="VBox/CelSelectionContainer/VBox/Roughness" unique_id=1716424203]
 unique_name_in_owner = true
 layout_mode = 2
+tooltip_text = "Create group for Roughness"
+accessibility_name = "Create roughness group"
 
 [node name="Emission" type="HBoxContainer" parent="VBox/CelSelectionContainer/VBox" unique_id=1671843050]
 layout_mode = 2
@@ -185,10 +221,14 @@ size_flags_horizontal = 3
 [node name="EmissionLayerButton" type="TextureButton" parent="VBox/CelSelectionContainer/VBox/Emission" unique_id=1275545039]
 unique_name_in_owner = true
 layout_mode = 2
+tooltip_text = "Create layer for Emission"
+accessibility_name = "Create emission layer"
 
 [node name="EmissionGroupButton" type="TextureButton" parent="VBox/CelSelectionContainer/VBox/Emission" unique_id=1176899399]
 unique_name_in_owner = true
 layout_mode = 2
+tooltip_text = "Create group for Emission"
+accessibility_name = "Create emission group"
 
 [node name="AmbientOcclusion" type="HBoxContainer" parent="VBox/CelSelectionContainer/VBox" unique_id=1919368672]
 layout_mode = 2
@@ -207,10 +247,14 @@ size_flags_horizontal = 3
 [node name="AmbientOcclusionLayerButton" type="TextureButton" parent="VBox/CelSelectionContainer/VBox/AmbientOcclusion" unique_id=2042949765]
 unique_name_in_owner = true
 layout_mode = 2
+tooltip_text = "Create layer for Ambient Occlusion"
+accessibility_name = "Create ambient occlusion layer"
 
 [node name="AmbientOcclusionGroupButton" type="TextureButton" parent="VBox/CelSelectionContainer/VBox/AmbientOcclusion" unique_id=443837872]
 unique_name_in_owner = true
 layout_mode = 2
+tooltip_text = "Create group for Ambient Occlusion"
+accessibility_name = "Create ambient occlusion group"
 
 [node name="Normal" type="HBoxContainer" parent="VBox/CelSelectionContainer/VBox" unique_id=378153432]
 layout_mode = 2
@@ -229,10 +273,14 @@ size_flags_horizontal = 3
 [node name="NormalLayerButton" type="TextureButton" parent="VBox/CelSelectionContainer/VBox/Normal" unique_id=60707091]
 unique_name_in_owner = true
 layout_mode = 2
+tooltip_text = "Create layer for Normal"
+accessibility_name = "Create normal layer"
 
 [node name="NormalGroupButton" type="TextureButton" parent="VBox/CelSelectionContainer/VBox/Normal" unique_id=1230868211]
 unique_name_in_owner = true
 layout_mode = 2
+tooltip_text = "Create group for Normal"
+accessibility_name = "Create normal group"
 
 [node name="NormalOptions" type="HBoxContainer" parent="VBox/CelSelectionContainer/VBox" unique_id=1500637020]
 layout_mode = 2
@@ -240,6 +288,7 @@ layout_mode = 2
 [node name="BumpCheckbox" type="CheckBox" parent="VBox/CelSelectionContainer/VBox/NormalOptions" unique_id=1403148753]
 unique_name_in_owner = true
 layout_mode = 2
+tooltip_text = "Generate normal map from a grayscale height layer (bump map)"
 button_pressed = true
 text = "From height"
 
@@ -247,6 +296,7 @@ text = "From height"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+tooltip_text = "Strength of the generated normal map"
 focus_mode = 2
 theme_type_variation = &"ValueSlider"
 max_value = 32.0

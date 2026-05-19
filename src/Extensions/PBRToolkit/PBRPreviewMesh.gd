@@ -1,7 +1,9 @@
 @tool
-class_name PBRPreviewCube
+class_name PBRPreviewMesh
 extends MeshInstance3D
 
+
+enum MeshType {PLANE, CUBE}
 
 @onready var material: StandardMaterial3D = material_override
 @onready var albedo := ImageTexture.new()
@@ -11,6 +13,11 @@ extends MeshInstance3D
 @onready var ambient_occlusion := ImageTexture.new()
 @onready var normal := ImageTexture.new()
 
+@export_storage var plane_mesh: Mesh
+@export_storage var cube_mesh: Mesh
+
+@export_tool_button("Regenerate meshes") var _rm = regenerate_meshes
+
 var default_albedo: Image
 var default_metallic: Image
 var default_roughness: Image
@@ -18,11 +25,18 @@ var default_emission: Image
 var default_ambient_occlusion: Image
 var default_normal: Image
 var default_bump: Image
+var selected_mesh := MeshType.CUBE
+var cube_disabled := false
+var previous_size := Vector2.ZERO
+
+signal mesh_changed()
 
 
 func _ready() -> void:
 	if Engine.is_editor_hint():
-		generate_mesh()
+		generate_cube_mesh()
+		generate_plane_mesh()
+		mesh = cube_mesh
 		return
 	
 	var white_image = Image.create_empty(1, 1, false, Image.FORMAT_RGB8)
@@ -63,11 +77,50 @@ func check_alpha() -> void:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if albedo.has_alpha() else BaseMaterial3D.TRANSPARENCY_DISABLED
 
 
-func generate_mesh() -> void:
-	if mesh:
+func generate_plane_mesh() -> void:
+	if plane_mesh:
+		return
+	
+	plane_mesh = ArrayMesh.new()
+	
+	var surface = SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	
+	var s = 0.5 # Extents for unit-size plane
+	
+	var face = [
+		Vector3(-s, s, 0.0),
+		Vector3(s, s, 0.0),
+		Vector3(s, -s, 0.0),
+		Vector3(-s, -s, 0.0)
+	]
+	
+	var uvs = [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+
+	surface.set_normal(Vector3.BACK)
+	
+	surface.set_uv(uvs[0])
+	surface.add_vertex(face[0])
+	surface.set_uv(uvs[1])
+	surface.add_vertex(face[1])
+	surface.set_uv(uvs[2])
+	surface.add_vertex(face[2])
+	
+	surface.set_uv(uvs[0])
+	surface.add_vertex(face[0])
+	surface.set_uv(uvs[2])
+	surface.add_vertex(face[2])
+	surface.set_uv(uvs[3])
+	surface.add_vertex(face[3])
+
+	surface.commit(plane_mesh)
+
+
+func generate_cube_mesh() -> void:
+	if cube_mesh:
 		return
 		
-	mesh = ArrayMesh.new()
+	cube_mesh = ArrayMesh.new()
 	
 	var surface = SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -103,5 +156,46 @@ func generate_mesh() -> void:
 		surface.set_uv(uvs[3])
 		surface.add_vertex(face[4])
 
-	surface.commit(mesh)
+	surface.commit(cube_mesh)
+
+
+func regenerate_meshes() -> void:
+	cube_mesh = null
+	plane_mesh = null
+	generate_cube_mesh()
+	generate_plane_mesh()
+	mesh = cube_mesh
+
+
+func select_mesh(type: MeshType) -> void:
+	if selected_mesh == type:
+		return
 	
+	selected_mesh = type
+	
+	match type:
+		MeshType.PLANE:
+			mesh = plane_mesh
+			material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		MeshType.CUBE:
+			mesh = cube_mesh
+			material.cull_mode = BaseMaterial3D.CULL_BACK
+	
+	mesh_changed.emit()
+
+
+func resize(size: Vector2) -> void:
+	if size.is_equal_approx(previous_size):
+		return
+	
+	var aspect = size.aspect()
+	
+	cube_disabled = !is_equal_approx(aspect, 1.0)
+	
+	if cube_disabled:
+		select_mesh(MeshType.PLANE)
+	else:
+		select_mesh(MeshType.CUBE)
+	
+	scale.x = aspect
+	previous_size = size

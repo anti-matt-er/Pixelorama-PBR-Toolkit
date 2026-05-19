@@ -8,10 +8,15 @@ const MIN_ZOOM_Z := 0.502 # +0.002 to account for camera near-clip of 0.001
 const MAX_ZOOM_Z := 10.0
 const DEFAULT_BUMP_ENABLED := true
 const DEFAULT_BUMP_STRENGTH := 8.0
+const BUTTON_ON_MODULATE := 1.0
+const BUTTON_OFF_MODULATE := 0.5
+const BUTTON_DISABLED_MODULATE := 0.25
 const TRANSPARENT_CHECKER_SCENE := preload("res://src/UI/Nodes/TransparentChecker.tscn")
 const RELOAD_ICON := preload("res://assets/graphics/misc/icon_reload.png")
 const NEW_LAYER_ICON := preload("res://assets/graphics/layers/new.png")
 const NEW_GROUP_ICON := preload("res://assets/graphics/layers/group_new.png")
+const PREVIEW_PLANE_ICON := preload("res://assets/graphics/tools/rectangletool.png")
+const PREVIEW_CUBE_ICON := preload("res://assets/graphics/tools/isometricboxtool.png")
 
 class PBRData:
 	var layer_name: String
@@ -54,9 +59,11 @@ class PBRData:
 @onready var preview_viewport: SubViewportContainer = %PreviewViewportContainer
 @onready var preview_zoom_slider: VSlider = %PreviewZoomSlider
 @onready var preview_reset_button: TextureButton = %PreviewResetButton
+@onready var preview_plane_button: TextureButton = %PreviewPlaneButton
+@onready var preview_cube_button: TextureButton = %PreviewCubeButton
 @onready var bump_checkbox: CheckBox = %BumpCheckbox
 @onready var bump_slider: ValueSlider = %BumpSlider
-@onready var pbr_preview_cube: PBRPreviewCube = %PBRPreviewCube
+@onready var pbr_preview_mesh: PBRPreviewMesh = %PBRPreviewMesh
 @onready var camera: Camera3D = %Camera
 @onready var initial_camera_pos := camera.position
 @onready var albedo := PBRData.new(
@@ -65,8 +72,8 @@ class PBRData:
 	%AlbedoOptionButton,
 	%AlbedoLayerButton,
 	%AlbedoGroupButton,
-	pbr_preview_cube.albedo,
-	pbr_preview_cube.default_albedo
+	pbr_preview_mesh.albedo,
+	pbr_preview_mesh.default_albedo
 )
 @onready var metallic := PBRData.new(
 	self,
@@ -74,8 +81,8 @@ class PBRData:
 	%MetallicOptionButton,
 	%MetallicLayerButton,
 	%MetallicGroupButton,
-	pbr_preview_cube.metallic,
-	pbr_preview_cube.default_metallic
+	pbr_preview_mesh.metallic,
+	pbr_preview_mesh.default_metallic
 )
 @onready var roughness := PBRData.new(
 	self,
@@ -83,8 +90,8 @@ class PBRData:
 	%RoughnessOptionButton,
 	%RoughnessLayerButton,
 	%RoughnessGroupButton,
-	pbr_preview_cube.roughness,
-	pbr_preview_cube.default_roughness
+	pbr_preview_mesh.roughness,
+	pbr_preview_mesh.default_roughness
 )
 @onready var emission := PBRData.new(
 	self,
@@ -92,8 +99,8 @@ class PBRData:
 	%EmissionOptionButton,
 	%EmissionLayerButton,
 	%EmissionGroupButton,
-	pbr_preview_cube.emission,
-	pbr_preview_cube.default_emission
+	pbr_preview_mesh.emission,
+	pbr_preview_mesh.default_emission
 )
 @onready var ambient_occlusion := PBRData.new(
 	self,
@@ -101,8 +108,8 @@ class PBRData:
 	%AmbientOcclusionOptionButton,
 	%AmbientOcclusionLayerButton,
 	%AmbientOcclusionGroupButton,
-	pbr_preview_cube.ambient_occlusion,
-	pbr_preview_cube.default_ambient_occlusion
+	pbr_preview_mesh.ambient_occlusion,
+	pbr_preview_mesh.default_ambient_occlusion
 )
 @onready var normal := PBRData.new(
 	self,
@@ -110,8 +117,8 @@ class PBRData:
 	%NormalOptionButton,
 	%NormalLayerButton,
 	%NormalGroupButton,
-	pbr_preview_cube.normal,
-	pbr_preview_cube.default_bump,
+	pbr_preview_mesh.normal,
+	pbr_preview_mesh.default_bump,
 	func(image: Image):
 		if bump_enabled[Global.current_project.get_instance_id()]:
 			image = image.duplicate()
@@ -151,10 +158,14 @@ func _ready() -> void:
 	preview_viewport.gui_input.connect(_preview_viewport_gui_input)
 	preview_zoom_slider.value_changed.connect(zoom_camera_from_slider)
 	preview_reset_button.pressed.connect(reset_camera)
+	pbr_preview_mesh.mesh_changed.connect(_on_preview_mesh_changed)
+	preview_plane_button.pressed.connect(_change_preview_mesh.bind(PBRPreviewMesh.MeshType.PLANE))
+	preview_cube_button.pressed.connect(_change_preview_mesh.bind(PBRPreviewMesh.MeshType.CUBE))
 	update_zoom_slider()
 	
 	_update_layers()
 	_update_all_textures()
+	_update_preview_mesh_buttons()
 
 
 func _setup_ui() -> void:
@@ -167,6 +178,8 @@ func _setup_ui() -> void:
 	preview_container.move_child(transparent_checker, 0)
 	
 	preview_reset_button.texture_normal = RELOAD_ICON
+	preview_plane_button.texture_normal = PREVIEW_PLANE_ICON
+	preview_cube_button.texture_normal = PREVIEW_CUBE_ICON
 	albedo.layer_button.texture_normal = NEW_LAYER_ICON
 	metallic.layer_button.texture_normal = NEW_LAYER_ICON
 	roughness.layer_button.texture_normal = NEW_LAYER_ICON
@@ -183,6 +196,8 @@ func _setup_ui() -> void:
 
 func _on_project_data_changed(_project: Project) -> void:
 	_update_all_textures()
+	pbr_preview_mesh.resize(Global.current_project.size)
+	_update_preview_mesh_buttons()
 
 
 func deserialize_layers(_dict: Dictionary, project: Project) -> void:
@@ -446,6 +461,9 @@ func _update_all_textures() -> void:
 func _on_project_switched() -> void:
 	_update_layers()
 	_update_all_textures()
+	pbr_preview_mesh.resize(Global.current_project.size)
+	_update_preview_mesh_buttons()
+	reset_camera()
 
 
 func _on_cel_switched() -> void:
@@ -551,7 +569,7 @@ func toggle_bump(enabled: bool) -> void:
 	var current_project_id := Global.current_project.get_instance_id()
 	bump_enabled[current_project_id] = enabled
 	bump_slider.editable = enabled
-	normal.default_image = pbr_preview_cube.default_bump if enabled else pbr_preview_cube.default_normal
+	normal.default_image = pbr_preview_mesh.default_bump if enabled else pbr_preview_mesh.default_normal
 	Global.current_project.set_meta(&"PBRSettings", {
 		"bump_enabled": bump_enabled[current_project_id],
 		"bump_strength": bump_strength[current_project_id]
@@ -569,24 +587,46 @@ func set_bump_strength(value: float) -> void:
 	_update_texture(normal.option_button.selected, normal)
 
 
+func _change_preview_mesh(type: PBRPreviewMesh.MeshType) -> void:
+	pbr_preview_mesh.select_mesh(type)
+
+
+func _update_preview_mesh_buttons() -> void:
+	var is_cube := pbr_preview_mesh.selected_mesh == PBRPreviewMesh.MeshType.CUBE
+	preview_plane_button.modulate.a = BUTTON_OFF_MODULATE if is_cube else BUTTON_ON_MODULATE
+	preview_cube_button.modulate.a = BUTTON_DISABLED_MODULATE if pbr_preview_mesh.cube_disabled else BUTTON_ON_MODULATE if is_cube else BUTTON_OFF_MODULATE
+	preview_cube_button.disabled = pbr_preview_mesh.cube_disabled
+
+
+func _on_preview_mesh_changed() -> void:
+	_update_preview_mesh_buttons()
+	reset_camera()
+
+
+func get_camera_mesh_offset() -> float:
+	return -0.5 if pbr_preview_mesh.selected_mesh == PBRPreviewMesh.MeshType.PLANE else 0.0
+
+
 func update_zoom_slider() -> void:
-	preview_zoom_slider.value = remap(camera.position.z, MIN_ZOOM_Z, MAX_ZOOM_Z, preview_zoom_slider.max_value, preview_zoom_slider.min_value)
+	preview_zoom_slider.value = remap(camera.position.z - get_camera_mesh_offset(), MIN_ZOOM_Z, MAX_ZOOM_Z, preview_zoom_slider.max_value, preview_zoom_slider.min_value)
 
 
 func zoom_camera(dir: float) -> void:
+	var offset := get_camera_mesh_offset()
 	camera.position.z += dir * ZOOM_INCREMENT
-	camera.position.z = clampf(camera.position.z, MIN_ZOOM_Z, MAX_ZOOM_Z)
+	camera.position.z = clampf(camera.position.z, MIN_ZOOM_Z + offset, MAX_ZOOM_Z + offset)
 	update_zoom_slider()
 
 
 func zoom_camera_from_slider(slider_value: float) -> void:
-	camera.position.z = remap(slider_value, preview_zoom_slider.max_value, preview_zoom_slider.min_value, MIN_ZOOM_Z, MAX_ZOOM_Z)
+	camera.position.z = remap(slider_value, preview_zoom_slider.max_value, preview_zoom_slider.min_value, MIN_ZOOM_Z, MAX_ZOOM_Z) + get_camera_mesh_offset()
 
 
 func reset_camera() -> void:
 	camera.position = initial_camera_pos
-	pbr_preview_cube.position = Vector3.ZERO
-	pbr_preview_cube.rotation = Vector3.ZERO
+	camera.position.z += get_camera_mesh_offset()
+	pbr_preview_mesh.position = Vector3.ZERO
+	pbr_preview_mesh.rotation = Vector3.ZERO
 	accumulated_preview_drag = Vector2.ZERO
 	accumulated_preview_rotation = Vector2.ZERO
 	update_zoom_slider()
@@ -614,8 +654,8 @@ func _input(event: InputEvent) -> void:
 		accumulated_preview_drag += get_global_mouse_position() - dragging_preview_start_position
 	if rotating_preview:
 		var delta_mouse := get_global_mouse_position() - rotating_preview_start_position + accumulated_preview_rotation
-		pbr_preview_cube.rotation.y = delta_mouse.x * ROTATION_SPEED
-		pbr_preview_cube.rotation.x = delta_mouse.y * ROTATION_SPEED
+		pbr_preview_mesh.rotation.y = delta_mouse.x * ROTATION_SPEED
+		pbr_preview_mesh.rotation.x = delta_mouse.y * ROTATION_SPEED
 	if dragging_preview:
 		var delta_mouse := get_global_mouse_position() - dragging_preview_start_position + accumulated_preview_drag
-		pbr_preview_cube.position = camera.project_position(delta_mouse + preview_viewport.size * 0.5, camera.position.z)
+		pbr_preview_mesh.position = camera.project_position(delta_mouse + preview_viewport.size * 0.5, camera.position.z)
