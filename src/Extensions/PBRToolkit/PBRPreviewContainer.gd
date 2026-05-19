@@ -199,6 +199,7 @@ func deserialize_layers(_dict: Dictionary, project: Project) -> void:
 		bump_checkbox.set_pressed_no_signal(bump_enabled[project_id])
 		bump_strength[project_id] = settings.get("bump_strength", bump_strength[project_id])
 		bump_slider.set_value_no_signal_update_display(bump_strength[project_id])
+		bump_slider.editable = bump_enabled[project_id]
 	
 	var project_layers = project.get_meta(&"PBRLayers")
 	serialized_layers[project_id] = project_layers
@@ -363,6 +364,7 @@ func _update_layers() -> void:
 	
 	bump_checkbox.set_pressed_no_signal(bump_enabled[current_project_id])
 	bump_slider.set_value_no_signal_update_display(bump_strength[current_project_id])
+	bump_slider.editable = bump_enabled[current_project_id]
 	
 	if not project.layers_updated.is_connected(_update_layers):
 		project.layers_updated.connect(_update_layers)
