@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://b8p0tshq3dilu"]
 
 [ext_resource type="Script" uid="uid://cxmi3px2lanw3" path="res://src/Extensions/PBRToolkit/PBRPreviewContainer.gd" id="1_3lcye"]
+[ext_resource type="Script" uid="uid://tfdhqto6j5j0" path="res://src/UI/Nodes/Sliders/ValueSlider.gd" id="3_aq8s4"]
 [ext_resource type="PackedScene" uid="uid://tfxams5mx4pg" path="res://src/Extensions/PBRToolkit/PBRPreviewCube.tscn" id="3_tkadt"]
 
 [sub_resource type="Environment" id="Environment_aa0gb"]
@@ -232,3 +233,30 @@ layout_mode = 2
 [node name="NormalGroupButton" type="TextureButton" parent="VBox/CelSelectionContainer/VBox/Normal" unique_id=1230868211]
 unique_name_in_owner = true
 layout_mode = 2
+
+[node name="NormalOptions" type="HBoxContainer" parent="VBox/CelSelectionContainer/VBox" unique_id=1500637020]
+layout_mode = 2
+
+[node name="BumpCheckbox" type="CheckBox" parent="VBox/CelSelectionContainer/VBox/NormalOptions" unique_id=1403148753]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "From height"
+
+[node name="BumpSlider" type="TextureProgressBar" parent="VBox/CelSelectionContainer/VBox/NormalOptions" unique_id=833286200]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+theme_type_variation = &"ValueSlider"
+max_value = 32.0
+step = 0.1
+value = 8.0
+nine_patch_stretch = true
+stretch_margin_left = 3
+stretch_margin_top = 3
+stretch_margin_right = 3
+stretch_margin_bottom = 3
+script = ExtResource("3_aq8s4")
+prefix = "Strength:"
+metadata/_custom_type_script = "uid://tfdhqto6j5j0"

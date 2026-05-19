@@ -17,6 +17,7 @@ var default_roughness: Image
 var default_emission: Image
 var default_ambient_occlusion: Image
 var default_normal: Image
+var default_bump: Image
 
 
 func _ready() -> void:
@@ -28,6 +29,8 @@ func _ready() -> void:
 	white_image.set_pixel(0, 0, Color.WHITE)
 	var black_image = Image.create_empty(1, 1, false, Image.FORMAT_RGB8)
 	black_image.set_pixel(0, 0, Color.BLACK)
+	var gray_50_image = Image.create_empty(1, 1, false, Image.FORMAT_RGB8)
+	gray_50_image.set_pixel(0, 0, Color(0.5, 0.5, 0.5))
 	var normal_image = Image.create_empty(1, 1, false, Image.FORMAT_RGB8)
 	normal_image.set_pixel(0, 0, Color(0.5, 0.5, 1.0))
 	
@@ -37,6 +40,7 @@ func _ready() -> void:
 	default_emission = black_image
 	default_ambient_occlusion = white_image
 	default_normal = normal_image
+	default_bump = gray_50_image
 	
 	albedo.set_image(default_albedo)
 	metallic.set_image(default_metallic)

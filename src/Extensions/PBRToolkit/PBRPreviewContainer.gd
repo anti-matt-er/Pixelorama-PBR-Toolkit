@@ -6,6 +6,8 @@ const ROTATION_SPEED := 0.005
 const ZOOM_INCREMENT := 0.1
 const MIN_ZOOM_Z := 0.502 # +0.002 to account for camera near-clip of 0.001
 const MAX_ZOOM_Z := 10.0
+const DEFAULT_BUMP_ENABLED := true
+const DEFAULT_BUMP_STRENGTH := 8.0
 const TRANSPARENT_CHECKER_SCENE := preload("res://src/UI/Nodes/TransparentChecker.tscn")
 const RELOAD_ICON := preload("res://assets/graphics/misc/icon_reload.png")
 const NEW_LAYER_ICON := preload("res://assets/graphics/layers/new.png")
@@ -18,14 +20,31 @@ class PBRData:
 	var group_button: TextureButton
 	var texture: ImageTexture
 	var default_image: Image
+	var process_image: Callable
 	
-	func _init(container: PBRPreviewContainer, layer_name: String, option_button: OptionButton, layer_button: TextureButton, group_button: TextureButton, texture: ImageTexture, default_image: Image) -> void:
+	@warning_ignore("shadowed_variable")
+	func _init(
+		container: PBRPreviewContainer,
+		layer_name: String,
+		option_button: OptionButton,
+		layer_button: TextureButton,
+		group_button: TextureButton,
+		texture: ImageTexture,
+		default_image: Image,
+		process_image: Callable = Callable()
+	) -> void:
 		self.layer_name = layer_name
 		self.option_button = option_button
 		self.layer_button = layer_button
 		self.group_button = group_button
 		self.texture = texture
 		self.default_image = default_image
+		if process_image.is_null():
+			self.process_image = func(image: Image):
+				return image
+		else:
+			self.process_image = process_image
+			
 		
 		option_button.item_selected.connect(container._update_texture.bind(self))
 		layer_button.pressed.connect(container.create_and_assign_layer.bind(self, false))
@@ -35,6 +54,8 @@ class PBRData:
 @onready var preview_viewport: SubViewportContainer = %PreviewViewportContainer
 @onready var preview_zoom_slider: VSlider = %PreviewZoomSlider
 @onready var preview_reset_button: TextureButton = %PreviewResetButton
+@onready var bump_checkbox: CheckBox = %BumpCheckbox
+@onready var bump_slider: ValueSlider = %BumpSlider
 @onready var pbr_preview_cube: PBRPreviewCube = %PBRPreviewCube
 @onready var camera: Camera3D = %Camera
 @onready var initial_camera_pos := camera.position
@@ -90,18 +111,27 @@ class PBRData:
 	%NormalLayerButton,
 	%NormalGroupButton,
 	pbr_preview_cube.normal,
-	pbr_preview_cube.default_normal
+	pbr_preview_cube.default_bump,
+	func(image: Image):
+		if bump_enabled[Global.current_project_index]:
+			image = image.duplicate()
+			image.bump_map_to_normal_map(bump_strength[Global.current_project_index])
+		
+		return image
 )
 
 var layers: Dictionary[int, Array] = {}
 var selected_layers: Dictionary[int, Dictionary] = {}
 var serialized_layers: Dictionary[int, Dictionary] = {}
+var pbr_lookup: Dictionary[String, PBRData] = {}
 var rotating_preview := false
 var rotating_preview_start_position := Vector2.ZERO
 var accumulated_preview_rotation := Vector2.ZERO
 var dragging_preview := false
 var dragging_preview_start_position := Vector2.ZERO
 var accumulated_preview_drag := Vector2.ZERO
+var bump_enabled: Dictionary[int, bool]
+var bump_strength: Dictionary[int, float]
 
 signal layer_selected(layer_type)
 
@@ -110,6 +140,11 @@ func _ready() -> void:
 	_setup_ui()
 	
 	Global.project_switched.connect(_update_layers)
+	for layer: PBRData in [
+		albedo, metallic, roughness, emission, ambient_occlusion, normal
+	]:
+		pbr_lookup[layer.layer_name] = layer
+	
 	Global.project_data_changed.connect(_on_project_data_changed)
 	Global.cel_switched.connect(_on_cel_switched)
 	
@@ -123,6 +158,9 @@ func _ready() -> void:
 
 
 func _setup_ui() -> void:
+	bump_checkbox.toggled.connect(toggle_bump)
+	bump_slider.value_changed.connect(set_bump_strength)
+	
 	var transparent_checker: ColorRect = TRANSPARENT_CHECKER_SCENE.instantiate()
 	transparent_checker.set_anchors_preset(Control.PRESET_FULL_RECT)
 	preview_container.add_child(transparent_checker)
@@ -154,6 +192,14 @@ func deserialize_layers(_dict: Dictionary, project: Project) -> void:
 	await Global.camera.zoom_changed
 	
 	var project_index := Global.projects.find(project)
+	
+	var settings = project.get_meta(&"PBRSettings")
+	if settings:
+		bump_enabled[project_index] = settings.get("bump_enabled", bump_enabled[project_index])
+		bump_checkbox.set_pressed_no_signal(bump_enabled[project_index])
+		bump_strength[project_index] = settings.get("bump_strength", bump_strength[project_index])
+		bump_slider.set_value_no_signal_update_display(bump_strength[project_index])
+	
 	var project_layers = project.get_meta(&"PBRLayers")
 	serialized_layers[project_index] = project_layers
 	
@@ -213,17 +259,25 @@ func get_layer_image(layer: BaseLayer, frame_index: int = Global.current_project
 	return layer_image
 
 
-func get_layer_or_composite_image(layer_or_composite: Variant, frame_index: int) -> Image:
-	if layer_or_composite is BaseLayer:
-		return get_layer_image(layer_or_composite, frame_index)
-	elif layer_or_composite is Dictionary:
+func get_layer_pbr_image(layer_data: Dictionary, frame_index: int) -> Image:
+	if layer_data.has("layer"):
+		return layer_data.pbr.process_image.call(
+			get_layer_image(layer_data.layer, frame_index)
+		)
+	else:
 		var project := Global.current_project
 		var image := ImageExtended.create_custom(
 			project.size.x, project.size.y, false, project.get_image_format(), project.is_indexed()
 		)
-		var r = get_layer_image(layer_or_composite["r"], frame_index) if layer_or_composite.has("r") else image
-		var g = get_layer_image(layer_or_composite["g"], frame_index) if layer_or_composite.has("g") else image
-		var b = get_layer_image(layer_or_composite["b"], frame_index) if layer_or_composite.has("b") else image
+		var r = layer_data.r.pbr.process_image.call(
+			get_layer_image(layer_data.r.layer, frame_index)
+		) if layer_data.has("r") else image
+		var g = layer_data.g.pbr.process_image.call(
+			get_layer_image(layer_data.g.layer, frame_index)
+		) if layer_data.has("g") else image
+		var b = layer_data.b.pbr.process_image.call(
+			get_layer_image(layer_data.b.layer, frame_index)
+		) if layer_data.has("b") else image
 		
 		for x in range(project.size.x):
 			for y in range(project.size.y):
@@ -234,8 +288,6 @@ func get_layer_or_composite_image(layer_or_composite: Variant, frame_index: int)
 				))
 		
 		return image
-	else:
-		assert(false, "Must be a layer or composite!")
 	
 	return
 
@@ -302,6 +354,15 @@ func create_and_assign_layer(pbr_data: PBRData, group: bool) -> void:
 
 func _update_layers() -> void:
 	var project = Global.current_project
+	
+	if not bump_enabled.has(Global.current_project_index):
+		bump_enabled[Global.current_project_index] = DEFAULT_BUMP_ENABLED
+	if not bump_strength.has(Global.current_project_index):
+		bump_strength[Global.current_project_index] = DEFAULT_BUMP_STRENGTH
+	
+	bump_checkbox.set_pressed_no_signal(bump_enabled[Global.current_project_index])
+	bump_slider.set_value_no_signal_update_display(bump_strength[Global.current_project_index])
+	
 	if not project.layers_updated.is_connected(_update_layers):
 		project.layers_updated.connect(_update_layers)
 	
@@ -359,7 +420,9 @@ func _update_texture(layer_number: int, pbr_data: PBRData) -> void:
 		var layer := project_layers[layer_number-1]
 		selected_layers[Global.current_project_index][pbr_data.layer_name] = layer
 		serialized_layers[Global.current_project_index][pbr_data.layer_name] = layer_number-1
-		pbr_data.texture.set_image(get_layer_image(layer))
+		var image := get_layer_image(layer)
+		image = pbr_data.process_image.call(image)
+		pbr_data.texture.set_image(image)
 	
 	Global.current_project.set_meta(&"PBRLayers", serialized_layers[Global.current_project_index])
 
@@ -408,24 +471,45 @@ func prepare_layers_for_export(pack_orm: bool) -> void:
 	if pack_orm:
 		var orm := {}
 		if selected.has("Albedo") and selected["Albedo"]:
-			layers_to_export["Albedo"] = selected["Albedo"]
+			layers_to_export["Albedo"] = {
+				"layer": selected["Albedo"],
+				"pbr": albedo
+			}
 		if selected.has("Emission") and selected["Emission"]:
-			layers_to_export["Emission"] = selected["Emission"]
+			layers_to_export["Emission"] = {
+				"layer": selected["Emission"],
+				"pbr": emission
+			}
 		if selected.has("Normal") and selected["Normal"]:
-			layers_to_export["Normal"] = selected["Normal"]
+			layers_to_export["Normal"] = {
+				"layer": selected["Normal"],
+				"pbr": normal
+			}
 		if selected.has("AO") and selected["AO"]:
-			orm["r"] = selected["AO"]
+			orm["r"] = {
+				"layer": selected["AO"],
+				"pbr": ambient_occlusion
+			}
 		if selected.has("Roughness") and selected["Roughness"]:
-			orm["g"] = selected["Roughness"]
+			orm["g"] = {
+				"layer": selected["Roughness"],
+				"pbr": roughness
+			}
 		if selected.has("Metallic") and selected["Metallic"]:
-			orm["b"] = selected["Metallic"]
+			orm["b"] = {
+				"layer": selected["Metallic"],
+				"pbr": metallic
+			}
 		if not orm.is_empty():
 			layers_to_export["ORM"] = orm
 	else:
 		for layer_name in selected.keys():
 			var layer = selected[layer_name]
 			if layer:
-				layers_to_export[layer_name] = layer
+				layers_to_export[layer_name] = {
+					"layer": layer,
+					"pbr": pbr_lookup[layer_name]
+				}
 	
 	if layers_to_export.is_empty():
 		return
@@ -441,7 +525,7 @@ func prepare_layers_for_export(pack_orm: bool) -> void:
 		for layer_name in layers_to_export.keys():
 			var layer = layers_to_export[layer_name]
 			var image := ImageExtended.new()
-			image.copy_from_custom(get_layer_or_composite_image(layer, frame_index))
+			image.copy_from_custom(get_layer_pbr_image(layer, frame_index))
 			var cel := PixelCel.new(image)
 			cels.append(cel)
 		
@@ -449,6 +533,26 @@ func prepare_layers_for_export(pack_orm: bool) -> void:
 	
 	project.layers = export_layers
 	project.frames = export_frames
+
+
+func toggle_bump(enabled: bool) -> void:
+	bump_enabled[Global.current_project_index] = enabled
+	bump_slider.editable = enabled
+	normal.default_image = pbr_preview_cube.default_bump if enabled else pbr_preview_cube.default_normal
+	Global.current_project.set_meta(&"PBRSettings", {
+		"bump_enabled": bump_enabled[Global.current_project_index],
+		"bump_strength": bump_strength[Global.current_project_index]
+	})
+	_update_texture(normal.option_button.selected, normal)
+
+
+func set_bump_strength(value: float) -> void:
+	bump_strength[Global.current_project_index] = value
+	Global.current_project.set_meta(&"PBRSettings", {
+		"bump_enabled": bump_enabled[Global.current_project_index],
+		"bump_strength": bump_strength[Global.current_project_index]
+	})
+	_update_texture(normal.option_button.selected, normal)
 
 
 func update_zoom_slider() -> void:
