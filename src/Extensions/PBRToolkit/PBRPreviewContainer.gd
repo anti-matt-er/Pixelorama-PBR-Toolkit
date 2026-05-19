@@ -113,9 +113,9 @@ class PBRData:
 	pbr_preview_cube.normal,
 	pbr_preview_cube.default_bump,
 	func(image: Image):
-		if bump_enabled[Global.current_project_index]:
+		if bump_enabled[Global.current_project.get_instance_id()]:
 			image = image.duplicate()
-			image.bump_map_to_normal_map(bump_strength[Global.current_project_index])
+			image.bump_map_to_normal_map(bump_strength[Global.current_project.get_instance_id()])
 		
 		return image
 )
@@ -139,12 +139,12 @@ signal layer_selected(layer_type)
 func _ready() -> void:
 	_setup_ui()
 	
-	Global.project_switched.connect(_update_layers)
 	for layer: PBRData in [
 		albedo, metallic, roughness, emission, ambient_occlusion, normal
 	]:
 		pbr_lookup[layer.layer_name] = layer
 	
+	Global.project_switched.connect(_on_project_switched)
 	Global.project_data_changed.connect(_on_project_data_changed)
 	Global.cel_switched.connect(_on_cel_switched)
 	
@@ -191,24 +191,24 @@ func deserialize_layers(_dict: Dictionary, project: Project) -> void:
 	# the current blank one, which happens after deserialization
 	await Global.camera.zoom_changed
 	
-	var project_index := Global.projects.find(project)
+	var project_id := project.get_instance_id()
 	
 	var settings = project.get_meta(&"PBRSettings")
 	if settings:
-		bump_enabled[project_index] = settings.get("bump_enabled", bump_enabled[project_index])
-		bump_checkbox.set_pressed_no_signal(bump_enabled[project_index])
-		bump_strength[project_index] = settings.get("bump_strength", bump_strength[project_index])
-		bump_slider.set_value_no_signal_update_display(bump_strength[project_index])
+		bump_enabled[project_id] = settings.get("bump_enabled", bump_enabled[project_id])
+		bump_checkbox.set_pressed_no_signal(bump_enabled[project_id])
+		bump_strength[project_id] = settings.get("bump_strength", bump_strength[project_id])
+		bump_slider.set_value_no_signal_update_display(bump_strength[project_id])
 	
 	var project_layers = project.get_meta(&"PBRLayers")
-	serialized_layers[project_index] = project_layers
+	serialized_layers[project_id] = project_layers
 	
-	if not selected_layers.has(project_index):
-		selected_layers[project_index] = {}
+	if not selected_layers.has(project_id):
+		selected_layers[project_id] = {}
 	for layer_name in project_layers.keys():
 		var layer_index = project_layers[layer_name]
-		if layer_index:
-			selected_layers[project_index][layer_name] = project.layers[layer_index]
+		if layer_index != null:
+			selected_layers[project_id][layer_name] = project.layers[layer_index]
 	
 	_update_layers()
 	_update_all_textures()
@@ -345,7 +345,7 @@ func create_layer(layer_name: String, default_image: Image, group: bool) -> Base
 
 func create_and_assign_layer(pbr_data: PBRData, group: bool) -> void:
 	var layer = create_layer(pbr_data.layer_name, pbr_data.default_image, group)
-	var layer_index := layers[Global.current_project_index].find(layer)
+	var layer_index := layers[Global.current_project.get_instance_id()].find(layer)
 	pbr_data.option_button.select(layer_index+1)
 	pbr_data.option_button.item_selected.emit(layer_index+1)
 	
@@ -353,15 +353,16 @@ func create_and_assign_layer(pbr_data: PBRData, group: bool) -> void:
 
 
 func _update_layers() -> void:
-	var project = Global.current_project
+	var project := Global.current_project
+	var current_project_id := project.get_instance_id()
 	
-	if not bump_enabled.has(Global.current_project_index):
-		bump_enabled[Global.current_project_index] = DEFAULT_BUMP_ENABLED
-	if not bump_strength.has(Global.current_project_index):
-		bump_strength[Global.current_project_index] = DEFAULT_BUMP_STRENGTH
+	if not bump_enabled.has(current_project_id):
+		bump_enabled[current_project_id] = DEFAULT_BUMP_ENABLED
+	if not bump_strength.has(current_project_id):
+		bump_strength[current_project_id] = DEFAULT_BUMP_STRENGTH
 	
-	bump_checkbox.set_pressed_no_signal(bump_enabled[Global.current_project_index])
-	bump_slider.set_value_no_signal_update_display(bump_strength[Global.current_project_index])
+	bump_checkbox.set_pressed_no_signal(bump_enabled[current_project_id])
+	bump_slider.set_value_no_signal_update_display(bump_strength[current_project_id])
 	
 	if not project.layers_updated.is_connected(_update_layers):
 		project.layers_updated.connect(_update_layers)
@@ -371,7 +372,7 @@ func _update_layers() -> void:
 		project.about_to_deserialize.connect(deserializer)
 	
 	var project_layers: Array[BaseLayer] = project.layers.duplicate()
-	layers[Global.current_project_index] = project_layers
+	layers[current_project_id] = project_layers
 	
 	for layer in project_layers:
 		if not layer.name_changed.is_connected(_update_layers):
@@ -391,8 +392,8 @@ func _update_layers() -> void:
 		for i in range(project_layers.size()):
 			option_button.add_item(project_layers[i].name, i+1)
 	
-	if not project_layers.is_empty() and selected_layers.has(Global.current_project_index):
-		var selected = selected_layers[Global.current_project_index]
+	if not project_layers.is_empty() and selected_layers.has(current_project_id):
+		var selected = selected_layers[current_project_id]
 		if selected.has("Albedo") and selected.Albedo and project_layers.has(selected.Albedo):
 			albedo.option_button.select(project_layers.find(selected.Albedo)+1)
 		if selected.has("Metallic") and selected.Metallic and project_layers.has(selected.Metallic):
@@ -408,18 +409,19 @@ func _update_layers() -> void:
 
 
 func _update_texture(layer_number: int, pbr_data: PBRData) -> void:
-	var project_layers: Array[BaseLayer] = layers.get(Global.current_project_index, [] as Array[BaseLayer])
-	if not selected_layers.has(Global.current_project_index):
-		selected_layers[Global.current_project_index] = {}
-		serialized_layers[Global.current_project_index] = {}
+	var current_project_id := Global.current_project.get_instance_id()
+	var project_layers: Array[BaseLayer] = layers.get(current_project_id, [] as Array[BaseLayer])
+	if not selected_layers.has(current_project_id):
+		selected_layers[current_project_id] = {}
+		serialized_layers[current_project_id] = {}
 	if layer_number <= 0 || project_layers.size() < layer_number:
-		selected_layers[Global.current_project_index][pbr_data.layer_name] = null
-		serialized_layers[Global.current_project_index][pbr_data.layer_name] = null
+		selected_layers[current_project_id][pbr_data.layer_name] = null
+		serialized_layers[current_project_id][pbr_data.layer_name] = null
 		pbr_data.texture.set_image(pbr_data.default_image)
 	else:
 		var layer := project_layers[layer_number-1]
-		selected_layers[Global.current_project_index][pbr_data.layer_name] = layer
-		serialized_layers[Global.current_project_index][pbr_data.layer_name] = layer_number-1
+		selected_layers[current_project_id][pbr_data.layer_name] = layer
+		serialized_layers[current_project_id][pbr_data.layer_name] = layer_number-1
 		var image := get_layer_image(layer)
 		image = pbr_data.process_image.call(image)
 		pbr_data.texture.set_image(image)
@@ -427,7 +429,7 @@ func _update_texture(layer_number: int, pbr_data: PBRData) -> void:
 		if layer == Global.current_project.layers[Global.current_project.current_layer]:
 			layer_selected.emit(pbr_data.layer_name)
 	
-	Global.current_project.set_meta(&"PBRLayers", serialized_layers[Global.current_project_index])
+	Global.current_project.set_meta(&"PBRLayers", serialized_layers[current_project_id])
 
 
 func _update_all_textures() -> void:
@@ -439,16 +441,21 @@ func _update_all_textures() -> void:
 	_update_texture(normal.option_button.selected, normal)
 
 
-func _on_cel_switched() -> void:
+func _on_project_switched() -> void:
+	_update_layers()
 	_update_all_textures()
+
+
+func _on_cel_switched() -> void:
 	var project = Global.current_project
+	var current_project_id := project.get_instance_id()
 	var current_layer: BaseLayer = project.layers[project.current_layer]
 	
-	if not current_layer:
+	if not current_layer or not selected_layers.has(current_project_id):
 		layer_selected.emit(null)
 		return
 	
-	var selected := selected_layers[Global.current_project_index]
+	var selected := selected_layers[current_project_id]
 	var selected_layer_type = selected.find_key(current_layer)
 	
 	if not selected_layer_type:
@@ -466,7 +473,7 @@ func _on_cel_switched() -> void:
 
 func prepare_layers_for_export(pack_orm: bool) -> void:
 	var project := Global.current_project
-	var selected := selected_layers[Global.current_project_index]
+	var selected := selected_layers[project.get_instance_id()]
 	var export_layers: Array[BaseLayer] = []
 	var export_frames: Array[Frame] = []
 	var layers_to_export := {}
@@ -539,21 +546,23 @@ func prepare_layers_for_export(pack_orm: bool) -> void:
 
 
 func toggle_bump(enabled: bool) -> void:
-	bump_enabled[Global.current_project_index] = enabled
+	var current_project_id := Global.current_project.get_instance_id()
+	bump_enabled[current_project_id] = enabled
 	bump_slider.editable = enabled
 	normal.default_image = pbr_preview_cube.default_bump if enabled else pbr_preview_cube.default_normal
 	Global.current_project.set_meta(&"PBRSettings", {
-		"bump_enabled": bump_enabled[Global.current_project_index],
-		"bump_strength": bump_strength[Global.current_project_index]
+		"bump_enabled": bump_enabled[current_project_id],
+		"bump_strength": bump_strength[current_project_id]
 	})
 	_update_texture(normal.option_button.selected, normal)
 
 
 func set_bump_strength(value: float) -> void:
-	bump_strength[Global.current_project_index] = value
+	var current_project_id := Global.current_project.get_instance_id()
+	bump_strength[current_project_id] = value
 	Global.current_project.set_meta(&"PBRSettings", {
-		"bump_enabled": bump_enabled[Global.current_project_index],
-		"bump_strength": bump_strength[Global.current_project_index]
+		"bump_enabled": bump_enabled[current_project_id],
+		"bump_strength": bump_strength[current_project_id]
 	})
 	_update_texture(normal.option_button.selected, normal)
 

@@ -55,7 +55,7 @@ func _on_layer_changed(layer_type) -> void:
 	match layer_type:
 		"Normal":
 			picker_injector.switch_picker(
-				grayscale_picker.id if preview_panel.bump_enabled[Global.current_project_index] else normal_picker.id
+				grayscale_picker.id if preview_panel.bump_enabled[Global.current_project.get_instance_id()] else normal_picker.id
 			)
 		"Metallic", "Roughness", "AO":
 			picker_injector.switch_picker(grayscale_picker.id)
