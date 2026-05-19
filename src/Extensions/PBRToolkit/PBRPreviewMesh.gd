@@ -113,6 +113,8 @@ func generate_plane_mesh() -> void:
 	surface.set_uv(uvs[3])
 	surface.add_vertex(face[3])
 
+	surface.index()
+	surface.generate_tangents()
 	surface.commit(plane_mesh)
 
 
@@ -156,6 +158,8 @@ func generate_cube_mesh() -> void:
 		surface.set_uv(uvs[3])
 		surface.add_vertex(face[4])
 
+	surface.index()
+	surface.generate_tangents()
 	surface.commit(cube_mesh)
 
 
