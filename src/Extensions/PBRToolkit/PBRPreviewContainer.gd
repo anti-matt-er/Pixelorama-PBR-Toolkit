@@ -423,6 +423,9 @@ func _update_texture(layer_number: int, pbr_data: PBRData) -> void:
 		var image := get_layer_image(layer)
 		image = pbr_data.process_image.call(image)
 		pbr_data.texture.set_image(image)
+		
+		if layer == Global.current_project.layers[Global.current_project.current_layer]:
+			layer_selected.emit(pbr_data.layer_name)
 	
 	Global.current_project.set_meta(&"PBRLayers", serialized_layers[Global.current_project_index])
 
