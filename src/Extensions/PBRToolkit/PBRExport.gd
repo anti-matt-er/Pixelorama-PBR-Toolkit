@@ -74,15 +74,14 @@ func toggle_pbr(value: bool) -> void:
 	pbr_enabled = value
 	if pbr_enabled:
 		previously_split_layers = dialog_split_layers_checkbox.button_pressed
-		dialog_split_layers_checkbox.button_pressed = true
+		dialog_split_layers_checkbox.set_pressed_no_signal(true)
 		dialog_split_layers_checkbox.disabled = true
 		dialog_pbr_orm_checkbox.disabled = false
 	else:
-		dialog_split_layers_checkbox.button_pressed = previously_split_layers
+		dialog_split_layers_checkbox.set_pressed_no_signal(previously_split_layers)
 		dialog_split_layers_checkbox.disabled = false
 		dialog_pbr_orm_checkbox.disabled = true
 	
-	Export.cache_blended_frames()
 	Export.process_data()
 	dialog.set_preview()
 
@@ -92,8 +91,7 @@ func toggle_orm(value: bool) -> void:
 		return
 	
 	orm_enabled = value
-
-	Export.cache_blended_frames()
+	
 	Export.process_data()
 	dialog.set_preview()
 
@@ -103,7 +101,6 @@ func prepare_layers() -> void:
 	original_project_frames = Global.current_project.frames
 	preview_panel.prepare_layers_for_export(orm_enabled)
 	Export.split_layers = true
-	Export.cache_blended_frames()
 	Export.process_data()
 
 
@@ -111,7 +108,6 @@ func restore_layers() -> void:
 	Global.current_project.layers = original_project_layers
 	Global.current_project.frames = original_project_frames
 	Export.split_layers = previously_split_layers
-	Export.cache_blended_frames()
 	Export.process_data()
 
 

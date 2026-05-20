@@ -139,6 +139,7 @@ var dragging_preview_start_position := Vector2.ZERO
 var accumulated_preview_drag := Vector2.ZERO
 var bump_enabled: Dictionary[int, bool]
 var bump_strength: Dictionary[int, float]
+var last_frame := 0
 
 signal layer_selected(layer_type)
 
@@ -489,6 +490,10 @@ func _on_cel_switched() -> void:
 				break
 	
 	layer_selected.emit(selected_layer_type)
+	
+	if project.current_frame != last_frame:
+		last_frame = project.current_frame
+		_update_all_textures()
 
 
 func prepare_layers_for_export(pack_orm: bool) -> void:
