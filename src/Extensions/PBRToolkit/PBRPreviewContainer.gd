@@ -6,6 +6,8 @@ const ROTATION_SPEED := 0.005
 const ZOOM_INCREMENT := 0.1
 const MIN_ZOOM_Z := 0.502 # +0.002 to account for camera near-clip of 0.001
 const MAX_ZOOM_Z := 10.0
+const MAX_CUBE_PITCH := PI * 0.5
+const MAX_PLANE_PITCH := PI * 0.49 # Stop short of 90° so the plane doesn't go invisible
 const DEFAULT_BUMP_ENABLED := true
 const DEFAULT_BUMP_STRENGTH := 8.0
 const BUTTON_ON_MODULATE := 1.0
@@ -131,11 +133,10 @@ var layers: Dictionary[int, Array] = {}
 var selected_layers: Dictionary[int, Dictionary] = {}
 var serialized_layers: Dictionary[int, Dictionary] = {}
 var pbr_lookup: Dictionary[String, PBRData] = {}
+var last_mouse_position := Vector2.ZERO
 var rotating_preview := false
-var rotating_preview_start_position := Vector2.ZERO
 var accumulated_preview_rotation := Vector2.ZERO
 var dragging_preview := false
-var dragging_preview_start_position := Vector2.ZERO
 var accumulated_preview_drag := Vector2.ZERO
 var bump_enabled: Dictionary[int, bool]
 var bump_strength: Dictionary[int, float]
@@ -643,10 +644,8 @@ func reset_camera() -> void:
 func _preview_viewport_gui_input(event: InputEvent) -> void:
 	if event.is_action_pressed("left_mouse"):
 		rotating_preview = true
-		rotating_preview_start_position = get_global_mouse_position()
 	elif event.is_action_pressed("pan"):
 		dragging_preview = true
-		dragging_preview_start_position = get_global_mouse_position()
 	elif event.is_action_pressed(&"zoom_in", false, true):
 		zoom_camera(-1)
 	elif event.is_action_pressed(&"zoom_out", false, true):
@@ -654,16 +653,22 @@ func _preview_viewport_gui_input(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	var mouse_position := get_global_mouse_position()
+	var delta_mouse := mouse_position - last_mouse_position
+	
 	if event.is_action_released("left_mouse"):
 		rotating_preview = false
-		accumulated_preview_rotation += get_global_mouse_position() - rotating_preview_start_position
 	if event.is_action_released("pan"):
 		dragging_preview = false
-		accumulated_preview_drag += get_global_mouse_position() - dragging_preview_start_position
 	if rotating_preview:
-		var delta_mouse := get_global_mouse_position() - rotating_preview_start_position + accumulated_preview_rotation
-		pbr_preview_mesh.rotation.y = delta_mouse.x * ROTATION_SPEED
-		pbr_preview_mesh.rotation.x = delta_mouse.y * ROTATION_SPEED
+		accumulated_preview_rotation += delta_mouse * ROTATION_SPEED
+		var max_pitch := MAX_CUBE_PITCH if pbr_preview_mesh.selected_mesh == PBRPreviewMesh.MeshType.CUBE else MAX_PLANE_PITCH
+		accumulated_preview_rotation.y = clampf(accumulated_preview_rotation.y, -max_pitch, max_pitch)
+		pbr_preview_mesh.rotation = Vector3.ZERO
+		pbr_preview_mesh.rotate_y(accumulated_preview_rotation.x)
+		pbr_preview_mesh.rotate_x(accumulated_preview_rotation.y)
 	if dragging_preview:
-		var delta_mouse := get_global_mouse_position() - dragging_preview_start_position + accumulated_preview_drag
-		pbr_preview_mesh.position = camera.project_position(delta_mouse + preview_viewport.size * 0.5, camera.position.z)
+		accumulated_preview_drag += delta_mouse
+		pbr_preview_mesh.position = camera.project_position(accumulated_preview_drag + preview_viewport.size * 0.5, camera.position.z)
+	
+	last_mouse_position = mouse_position
