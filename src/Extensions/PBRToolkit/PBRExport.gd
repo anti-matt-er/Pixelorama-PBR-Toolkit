@@ -19,6 +19,7 @@ var dialog_pbr_orm_checkbox: CheckBox
 var previously_split_layers := false
 var pbr_enabled := false
 var orm_enabled := false
+var preparing := false
 
 
 func _enter_tree() -> void:
@@ -97,18 +98,28 @@ func toggle_orm(value: bool) -> void:
 
 
 func prepare_layers() -> void:
+	if preparing: # Prevent running more than once before restoring
+		return
+	
 	original_project_layers = Global.current_project.layers
 	original_project_frames = Global.current_project.frames
 	preview_panel.prepare_layers_for_export(orm_enabled)
 	Export.split_layers = true
 	Export.process_data()
+	
+	preparing = true
 
 
 func restore_layers() -> void:
+	if not preparing:
+		return
+	
 	Global.current_project.layers = original_project_layers
 	Global.current_project.frames = original_project_frames
 	Export.split_layers = previously_split_layers
 	Export.process_data()
+	
+	preparing = false
 
 
 func pre_export(project: Project) -> void:

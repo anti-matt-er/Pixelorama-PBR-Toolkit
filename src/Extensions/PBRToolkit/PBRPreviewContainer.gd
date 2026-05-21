@@ -549,9 +549,12 @@ func prepare_layers_for_export(pack_orm: bool) -> void:
 	if layers_to_export.is_empty():
 		return
 	
+	var layer_index := 0
 	for layer_name in layers_to_export.keys():
 		var new_layer := PixelLayer.new(project, layer_name)
+		new_layer.index = layer_index
 		export_layers.append(new_layer)
+		layer_index += 1
 	
 	for frame_index in range(project.frames.size()):
 		var original_frame: Frame = project.frames[frame_index]
