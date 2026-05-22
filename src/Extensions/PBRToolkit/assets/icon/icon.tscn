@@ -1,0 +1,48 @@
+[gd_scene format=3 uid="uid://cwlc84bp6l48e"]
+
+[ext_resource type="Texture2D" uid="uid://dvpxhd78valk0" path="res://src/Extensions/PBRToolkit/assets/icon/icon(Albedo).png" id="1_cevew"]
+[ext_resource type="Script" uid="uid://b7upqc41ueuk6" path="res://src/Extensions/PBRToolkit/assets/icon/Icon.gd" id="1_upwi6"]
+[ext_resource type="Texture2D" uid="uid://cospimukyt2q0" path="res://src/Extensions/PBRToolkit/assets/icon/icon(Emission).png" id="2_upwi6"]
+[ext_resource type="Texture2D" uid="uid://exdsx576lbj3" path="res://src/Extensions/PBRToolkit/assets/icon/icon(Normal).png" id="3_6nskx"]
+[ext_resource type="Texture2D" uid="uid://htr7ihvmx6e5" path="res://src/Extensions/PBRToolkit/assets/icon/icon(ORM).png" id="4_dkfyl"]
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_vc376"]
+size = Vector2(1, 1)
+orientation = 2
+
+[sub_resource type="ORMMaterial3D" id="ORMMaterial3D_4g3xg"]
+transparency = 1
+albedo_texture = ExtResource("1_cevew")
+orm_texture = ExtResource("4_dkfyl")
+emission_enabled = true
+emission_texture = ExtResource("2_upwi6")
+normal_enabled = true
+normal_texture = ExtResource("3_6nskx")
+texture_filter = 2
+
+[sub_resource type="Environment" id="Environment_klqtv"]
+
+[node name="Icon" type="SubViewport" unique_id=179711727]
+transparent_bg = true
+msaa_2d = 3
+msaa_3d = 3
+screen_space_aa = 2
+use_debanding = true
+script = ExtResource("1_upwi6")
+
+[node name="Mesh" type="MeshInstance3D" parent="." unique_id=376086992]
+transform = Transform3D(0.99999994, -7.450581e-09, 1.4901161e-08, 0, 1, 0, 0, 0, 0.9999999, 0, 0, 0)
+mesh = SubResource("PlaneMesh_vc376")
+surface_material_override/0 = SubResource("ORMMaterial3D_4g3xg")
+
+[node name="Light" type="DirectionalLight3D" parent="." unique_id=2076380195]
+transform = Transform3D(0.9659258, 0.0669873, -0.25000003, 0, 0.9659258, 0.25881907, 0.25881904, -0.25, 0.9330128, 0, 0, 0)
+shadow_enabled = true
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=440639763]
+environment = SubResource("Environment_klqtv")
+
+[node name="Camera" type="Camera3D" parent="." unique_id=442287374]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1)
+current = true
+fov = 56.0
