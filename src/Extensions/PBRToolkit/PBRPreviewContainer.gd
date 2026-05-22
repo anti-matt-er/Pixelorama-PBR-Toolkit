@@ -142,6 +142,7 @@ var bump_enabled: Dictionary[int, bool]
 var bump_strength: Dictionary[int, float]
 var last_frame := 0
 var updating_textures := false
+var last_layer_selected
 
 signal layer_selected(layer_type)
 
@@ -247,6 +248,12 @@ func deserialize_layers(dict: Dictionary, project: Project) -> void:
 	
 	_update_layers()
 	_update_all_textures(true)
+
+
+func select_layer_type(layer_type) -> void:
+	if layer_type != last_layer_selected:
+		layer_selected.emit(layer_type)
+		last_layer_selected = layer_type
 
 
 func get_layer_image(layer: BaseLayer, frame_index: int = Global.current_project.current_frame) -> Image:
@@ -360,7 +367,7 @@ func create_and_assign_layer(pbr_data: PBRData, group: bool) -> void:
 	pbr_data.option_button.select(layer_index+1)
 	pbr_data.option_button.item_selected.emit(layer_index+1)
 	
-	layer_selected.emit(pbr_data.layer_name)
+	select_layer_type(pbr_data.layer_name)
 
 
 func _update_layers() -> void:
@@ -435,7 +442,7 @@ func _update_texture(layer_number: int, pbr_data: PBRData) -> void:
 		pbr_data.texture.set_image(image)
 		
 		if layer == Global.current_project.layers[Global.current_project.current_layer]:
-			layer_selected.emit(pbr_data.layer_name)
+			select_layer_type(pbr_data.layer_name)
 	
 	Global.current_project.set_meta(&"PBRLayers", serialized_layers[current_project_id])
 
@@ -473,7 +480,7 @@ func _on_cel_switched() -> void:
 	var current_layer: BaseLayer = project.layers[project.current_layer]
 	
 	if not current_layer or not selected_layers.has(current_project_id):
-		layer_selected.emit(null)
+		select_layer_type(null)
 		return
 	
 	var selected := selected_layers[current_project_id]
@@ -489,7 +496,7 @@ func _on_cel_switched() -> void:
 				selected_layer_type = layer_type
 				break
 	
-	layer_selected.emit(selected_layer_type)
+	select_layer_type(selected_layer_type)
 	
 	if project.current_frame != last_frame:
 		last_frame = project.current_frame
