@@ -154,6 +154,7 @@ func _ready() -> void:
 	]:
 		pbr_lookup[layer.layer_name] = layer
 	
+	Global.project_created.connect(_attach_deserializer)
 	Global.project_switched.connect(_on_project_switched)
 	Global.project_data_changed.connect(_on_project_data_changed)
 	Global.cel_switched.connect(_on_cel_switched)
@@ -169,8 +170,17 @@ func _ready() -> void:
 
 
 func startup() -> void:
+	if Global.current_project:
+		_attach_deserializer(Global.current_project)
+	
 	if Global.current_project and not Global.current_project.is_empty():
-		deserialize_layers(Global.current_project)
+		# This should happen when enabling the extension with an already loaded project
+		deserialize_layers({
+			"metadata": {
+				"PBRSettings": Global.current_project.get_meta(&"PBRSettings", {}),
+				"PBRLayers": Global.current_project.get_meta(&"PBRLayers", {})
+			}
+		}, Global.current_project)
 	else:
 		_update_layers()
 		_update_all_textures()
@@ -210,26 +220,22 @@ func _on_project_data_changed(_project: Project) -> void:
 	_update_preview_mesh_buttons()
 
 
-func _on_about_to_deserialize(_dict: Dictionary, project: Project) -> void:
-	# Wait until deserialization is done. This relies on the fact that OpenSave.open_pxo_file calls
-	# Global.canvas.camera_zoom() regardless of whether it's creating a new project or overwriting
-	# the current blank one, which happens after deserialization
-	await Global.camera.zoom_changed
-	
-	deserialize_layers(project)
+func _attach_deserializer(project: Project) -> void:
+	project.about_to_deserialize.connect(deserialize_layers.bind(project).call_deferred)
 
 
-func deserialize_layers(project: Project) -> void:
+func deserialize_layers(dict: Dictionary, project: Project) -> void:
 	var project_id := project.get_instance_id()
+	var metadata: Dictionary = dict.get("metadata", {})
 	
-	var settings: Dictionary = project.get_meta(&"PBRSettings", {})
+	var settings: Dictionary = metadata.get("PBRSettings", {})
 	bump_enabled[project_id] = settings.get("bump_enabled", bump_enabled.get(project_id, DEFAULT_BUMP_ENABLED))
 	bump_checkbox.set_pressed_no_signal(bump_enabled[project_id])
 	bump_strength[project_id] = settings.get("bump_strength", bump_strength.get(project_id, DEFAULT_BUMP_STRENGTH))
 	bump_slider.set_value_no_signal_update_display(bump_strength[project_id])
 	bump_slider.editable = bump_enabled[project_id]
 	
-	var project_layers: Dictionary = project.get_meta(&"PBRLayers", {})
+	var project_layers: Dictionary = metadata.get("PBRLayers", {})
 	serialized_layers[project_id] = project_layers
 	
 	if not selected_layers.has(project_id):
@@ -237,10 +243,10 @@ func deserialize_layers(project: Project) -> void:
 	for layer_name in project_layers.keys():
 		var layer_index = project_layers[layer_name]
 		if layer_index != null:
-			selected_layers[project_id][layer_name] = project.layers[layer_index]
+			selected_layers[project_id][layer_name] = project.layers[int(layer_index)]
 	
 	_update_layers()
-	_update_all_textures()
+	_update_all_textures(true)
 
 
 func get_layer_image(layer: BaseLayer, frame_index: int = Global.current_project.current_frame) -> Image:
@@ -373,10 +379,6 @@ func _update_layers() -> void:
 	if not project.layers_updated.is_connected(_update_layers):
 		project.layers_updated.connect(_update_layers)
 	
-	var deserializer := _on_about_to_deserialize.bind(project)
-	if not project.about_to_deserialize.is_connected(deserializer):
-		project.about_to_deserialize.connect(deserializer)
-	
 	var project_layers: Array[BaseLayer] = project.layers.duplicate()
 	layers[current_project_id] = project_layers
 	
@@ -438,8 +440,8 @@ func _update_texture(layer_number: int, pbr_data: PBRData) -> void:
 	Global.current_project.set_meta(&"PBRLayers", serialized_layers[current_project_id])
 
 
-func _update_all_textures() -> void:
-	if updating_textures:
+func _update_all_textures(force := false) -> void:
+	if not force and updating_textures:
 		# This check ensures we don't update textures more than once per frame
 		# NOTE: This may need revisiting if we ever need the state of the PBR
 		# layers to change immediately after the call, but it works well for now
