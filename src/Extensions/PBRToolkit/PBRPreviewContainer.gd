@@ -141,6 +141,7 @@ var accumulated_preview_drag := Vector2.ZERO
 var bump_enabled: Dictionary[int, bool]
 var bump_strength: Dictionary[int, float]
 var last_frame := 0
+var updating_textures := false
 
 signal layer_selected(layer_type)
 
@@ -438,12 +439,22 @@ func _update_texture(layer_number: int, pbr_data: PBRData) -> void:
 
 
 func _update_all_textures() -> void:
-	_update_texture(albedo.option_button.selected, albedo)
-	_update_texture(metallic.option_button.selected, metallic)
-	_update_texture(roughness.option_button.selected, roughness)
-	_update_texture(emission.option_button.selected, emission)
-	_update_texture(ambient_occlusion.option_button.selected, ambient_occlusion)
-	_update_texture(normal.option_button.selected, normal)
+	if updating_textures:
+		# This check ensures we don't update textures more than once per frame
+		# NOTE: This may need revisiting if we ever need the state of the PBR
+		# layers to change immediately after the call, but it works well for now
+		return
+	
+	updating_textures = true
+	
+	_update_texture.call_deferred(albedo.option_button.selected, albedo)
+	_update_texture.call_deferred(metallic.option_button.selected, metallic)
+	_update_texture.call_deferred(roughness.option_button.selected, roughness)
+	_update_texture.call_deferred(emission.option_button.selected, emission)
+	_update_texture.call_deferred(ambient_occlusion.option_button.selected, ambient_occlusion)
+	_update_texture.call_deferred(normal.option_button.selected, normal)
+	
+	set_deferred(&"updating_textures", false)
 
 
 func _on_project_switched() -> void:
