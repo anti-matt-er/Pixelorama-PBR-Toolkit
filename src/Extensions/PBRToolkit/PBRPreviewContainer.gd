@@ -156,6 +156,7 @@ func _ready() -> void:
 	Global.project_switched.connect(_on_project_switched)
 	Global.project_data_changed.connect(_on_project_data_changed)
 	Global.cel_switched.connect(_on_cel_switched)
+	Global.canvas.draw.connect(_update_all_textures)
 	
 	preview_viewport.gui_input.connect(_preview_viewport_gui_input)
 	preview_zoom_slider.value_changed.connect(zoom_camera_from_slider)
@@ -243,47 +244,23 @@ func deserialize_layers(project: Project) -> void:
 
 func get_layer_image(layer: BaseLayer, frame_index: int = Global.current_project.current_frame) -> Image:
 	var project := Global.current_project
-	var layer_was_visible = layer.visible
-	
-	var layers_to_rehide = []
-	for other_layer in project.layers:
-		if other_layer.is_ancestor_of(layer) and not other_layer.visible:
-			layers_to_rehide.append(other_layer)
-			other_layer.visible = true
-	layer.visible = true
-	
-	var layers_to_unhide = []
-	for other_layer in project.layers:
-		if other_layer == layer:
-			continue
-		if layer.is_ancestor_of(other_layer) || other_layer.is_ancestor_of(layer):
-			continue
-		if other_layer.visible:
-			layers_to_unhide.append(other_layer)
-			other_layer.visible = false
-	
 	var frame := project.frames[frame_index]
+	var image := Image.new()
+	var cel := frame.cels[project.layers.find(layer)]
+	var was_hidden := !layer.visible
 	
-	var layer_image: Image
+	if was_hidden:
+		layer.visible = true
 	
 	if layer is GroupLayer:
-		layer_image = layer.blend_children(frame)
+		image.copy_from(layer.display_effects(cel, layer.blend_children(frame)))
 	else:
-		var current_cel = frame.cels[project.layers.find(layer)]
-		layer_image = current_cel.get_image()
+		image.copy_from(layer.display_effects(cel))
 	
-	for other_layer in layers_to_rehide:
-		other_layer.visible = false
-		
-	layer.visible = layer_was_visible
+	if was_hidden:
+		layer.visible = false
 	
-	for other_layer in layers_to_unhide:
-		other_layer.visible = true
-	
-	for cel in frame.cels:
-		cel.update_texture()
-	
-	return layer_image
+	return image
 
 
 func get_layer_pbr_image(layer_data: Dictionary, frame_index: int) -> Image:
