@@ -61,7 +61,8 @@ func setup_dialog_ui() -> void:
 
 
 func restore_dialog_ui() -> void:
-	dialog_split_layers_checkbox.button_pressed = previously_split_layers
+	dialog_split_layers_checkbox.set_pressed_no_signal(previously_split_layers)
+	dialog_split_layers_checkbox.disabled = false
 	dialog_pbr_label.queue_free()
 	dialog_pbr_checkbox.queue_free()
 	dialog_pbr_orm_checkbox.queue_free()

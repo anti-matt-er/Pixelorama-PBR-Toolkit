@@ -164,9 +164,15 @@ func _ready() -> void:
 	preview_plane_button.pressed.connect(_change_preview_mesh.bind(PBRPreviewMesh.MeshType.PLANE))
 	preview_cube_button.pressed.connect(_change_preview_mesh.bind(PBRPreviewMesh.MeshType.CUBE))
 	update_zoom_slider()
+
+
+func startup() -> void:
+	if Global.current_project and not Global.current_project.is_empty():
+		deserialize_layers(Global.current_project)
+	else:
+		_update_layers()
+		_update_all_textures()
 	
-	_update_layers()
-	_update_all_textures()
 	_update_preview_mesh_buttons()
 
 
@@ -202,23 +208,26 @@ func _on_project_data_changed(_project: Project) -> void:
 	_update_preview_mesh_buttons()
 
 
-func deserialize_layers(_dict: Dictionary, project: Project) -> void:
+func _on_about_to_deserialize(_dict: Dictionary, project: Project) -> void:
 	# Wait until deserialization is done. This relies on the fact that OpenSave.open_pxo_file calls
 	# Global.canvas.camera_zoom() regardless of whether it's creating a new project or overwriting
 	# the current blank one, which happens after deserialization
 	await Global.camera.zoom_changed
 	
+	deserialize_layers(project)
+
+
+func deserialize_layers(project: Project) -> void:
 	var project_id := project.get_instance_id()
 	
-	var settings = project.get_meta(&"PBRSettings")
-	if settings:
-		bump_enabled[project_id] = settings.get("bump_enabled", bump_enabled[project_id])
-		bump_checkbox.set_pressed_no_signal(bump_enabled[project_id])
-		bump_strength[project_id] = settings.get("bump_strength", bump_strength[project_id])
-		bump_slider.set_value_no_signal_update_display(bump_strength[project_id])
-		bump_slider.editable = bump_enabled[project_id]
+	var settings: Dictionary = project.get_meta(&"PBRSettings", {})
+	bump_enabled[project_id] = settings.get("bump_enabled", bump_enabled.get(project_id, DEFAULT_BUMP_ENABLED))
+	bump_checkbox.set_pressed_no_signal(bump_enabled[project_id])
+	bump_strength[project_id] = settings.get("bump_strength", bump_strength.get(project_id, DEFAULT_BUMP_STRENGTH))
+	bump_slider.set_value_no_signal_update_display(bump_strength[project_id])
+	bump_slider.editable = bump_enabled[project_id]
 	
-	var project_layers = project.get_meta(&"PBRLayers")
+	var project_layers: Dictionary = project.get_meta(&"PBRLayers", {})
 	serialized_layers[project_id] = project_layers
 	
 	if not selected_layers.has(project_id):
@@ -386,7 +395,7 @@ func _update_layers() -> void:
 	if not project.layers_updated.is_connected(_update_layers):
 		project.layers_updated.connect(_update_layers)
 	
-	var deserializer := deserialize_layers.bind(project)
+	var deserializer := _on_about_to_deserialize.bind(project)
 	if not project.about_to_deserialize.is_connected(deserializer):
 		project.about_to_deserialize.connect(deserializer)
 	

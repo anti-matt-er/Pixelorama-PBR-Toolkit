@@ -13,10 +13,11 @@ var normal_picker: NormalPicker
 var grayscale_picker: GrayscalePicker
 
 
-func _enter_tree() -> void:
+func _ready() -> void:
 	add_preview_panel()
 	load_exporter()
-	load_picker_injector()
+	await load_picker_injector()
+	preview_panel.startup()
 
 
 func _exit_tree() -> void:

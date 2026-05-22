@@ -27,6 +27,14 @@ func _ready() -> void:
 	last_picker_default_shape = picker.picker_shape
 
 
+func _exit_tree() -> void:
+	revert_picker()
+	
+	for custom_picker in custom_pickers.values():
+		shape_popup_menu.remove_item(shape_popup_menu.get_item_index(custom_picker.id))
+		custom_picker.queue_free()
+
+
 func add_picker(custom_picker: CustomPicker, label: String) -> int:
 	shapes_container.add_sibling(custom_picker)
 	custom_picker.hide()
