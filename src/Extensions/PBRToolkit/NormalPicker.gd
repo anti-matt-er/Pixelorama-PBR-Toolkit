@@ -4,6 +4,7 @@ extends CustomPicker
 
 const DEFAULT_COLOR := Color(0.5, 0.5, 1.0)
 const CHECKER_DARK_COLOR := Color(0.5, 0.5, 0.5)
+const ANGLE_SNAP := 5.0
 
 @onready var default_color_hex := DEFAULT_COLOR.to_html(false)
 @onready var picker: PanelContainer = %Picker
@@ -45,9 +46,7 @@ func pick_color() -> void:
 	assign_color(color, false)
 
 
-func update_color_from_inputs() -> void:
-	var direction := direction_range.value
-	var slope := slope_slider.value
+func normal_to_color(direction: float, slope: float) -> Color:
 	var dir_theta := TAU - deg_to_rad(direction)
 	var slope_theta := deg_to_rad(slope)
 	var vector := Vector3(
@@ -55,20 +54,15 @@ func update_color_from_inputs() -> void:
 		sin(slope_theta) * sin(dir_theta),
 		cos(slope_theta)
 	)
-	var color = Color(
+	
+	return Color(
 		(vector.x + 1.0) * 0.5,
 		(vector.y + 1.0) * 0.5,
 		(vector.z + 1.0) * 0.5
 	)
-	
-	assign_color(color, true)
 
 
-func update_inputs_from_color(color: Color) -> void:
-	if color.to_html(false) == default_color_hex:
-		# Use default color if picked color is close enough
-		color = DEFAULT_COLOR
-	
+func color_to_normal(color: Color) -> Dictionary:
 	var vector := Vector3(
 		color.r * 2.0 - 1.0,
 		color.g * 2.0 - 1.0,
@@ -78,8 +72,45 @@ func update_inputs_from_color(color: Color) -> void:
 	var slope_theta := acos(vector.z)
 	if dir_theta < 0: dir_theta += TAU
 	if slope_theta < 0: slope_theta += TAU
-	var direction := clampf(rad_to_deg(TAU - dir_theta), direction_range.min_value, direction_range.max_value)
-	var slope := clampf(rad_to_deg(slope_theta), slope_slider.min_value, slope_slider.max_value)
+	var direction := clampf(rad_to_deg(TAU - dir_theta), 0.0, 360.0)
+	var slope := clampf(rad_to_deg(slope_theta), 0.0, 90.0)
+	
+	var snapped_dir := snappedf(direction, ANGLE_SNAP)
+	var snapped_slope := snappedf(slope, ANGLE_SNAP)
+	
+	if not is_equal_approx(direction, snapped_dir) or not is_equal_approx(slope, snapped_slope):
+		# Keep the inputs in sync with the quantized part of the color picker,
+		# if the color can be represented by rounder angles, use those instead.
+		var snapped_color := normal_to_color(snapped_dir, snapped_slope)
+		if color.to_html(false) == snapped_color.to_html(false):
+			direction = snapped_dir
+			slope = snapped_slope
+	
+	return {
+		"direction": direction,
+		"slope": slope
+	}
+
+
+func update_color_from_inputs() -> void:
+	var direction := direction_range.value
+	var slope := slope_slider.value
+	var color := normal_to_color(direction, slope)
+	
+	assign_color(color, true)
+
+
+func update_inputs_from_color(color: Color) -> void:
+	if color.to_html(false) == default_color_hex:
+		# Use default color if picked color is close enough
+		color = DEFAULT_COLOR
+	
+	var normal := color_to_normal(color)
+	var direction: float = normal.direction
+	var slope: float = normal.slope
+	
+	if direction > 359.5:
+		direction = 0.0
 	
 	if not is_zero_approx(slope):
 		# Only change direction if there's any slope, to prevent unnecessarily resetting the knob
@@ -89,7 +120,10 @@ func update_inputs_from_color(color: Color) -> void:
 	slope_slider.set_value_no_signal(slope)
 
 
-func _on_direction_changed(_value: float) -> void:
+func _on_direction_changed(value: float) -> void:
+	if value > 359.5:
+		direction_range.set_value_no_signal(0.0)
+	
 	update_color_from_inputs()
 
 
