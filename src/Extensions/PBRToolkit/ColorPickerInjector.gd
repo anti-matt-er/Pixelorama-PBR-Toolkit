@@ -1,3 +1,4 @@
+class_name CustomPickerInjector
 extends Node
 
 
@@ -11,6 +12,7 @@ var switch: Button
 var shape_popup_menu: PopupMenu
 var custom_pickers: Dictionary[int, CustomPicker]
 var last_picker_default_shape := ColorPicker.SHAPE_HSV_WHEEL
+var previous_color := Color.WHITE
 
 
 func _ready() -> void:
@@ -25,6 +27,8 @@ func _ready() -> void:
 	shape_popup_menu = shape_menu_button.get_popup()
 	shape_popup_menu.id_pressed.connect(_switch_picker)
 	last_picker_default_shape = picker.picker_shape
+	previous_color = Tools.get_assigned_color(Tools.picking_color_for)
+	Tools.color_changed.connect(_update_color)
 
 
 func _exit_tree() -> void:
@@ -35,7 +39,12 @@ func _exit_tree() -> void:
 		custom_picker.queue_free()
 
 
+func _update_color(color: Color) -> void:
+	set_deferred("previous_color", color)
+
+
 func add_picker(custom_picker: CustomPicker, label: String) -> int:
+	custom_picker.injector = self
 	shapes_container.add_sibling(custom_picker)
 	custom_picker.hide()
 	switch.toggled.connect(custom_picker.on_swatch_toggled)

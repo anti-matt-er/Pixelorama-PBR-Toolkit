@@ -2,8 +2,8 @@ class_name CustomPicker
 extends Control
 
 
+var injector: CustomPickerInjector
 var id := -1
-var previous_color := Color.WHITE
 
 
 func _ready() -> void:
@@ -13,8 +13,7 @@ func _ready() -> void:
 
 
 func assign_color(color: Color, change_alpha := true) -> void:
-	if color != previous_color:
-		previous_color = color
+	if color != injector.previous_color:
 		Tools.assign_color(color, Tools.picking_color_for, change_alpha)
 
 

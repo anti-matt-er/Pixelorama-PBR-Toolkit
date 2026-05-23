@@ -21,7 +21,6 @@ func _ready() -> void:
 	slope_slider.share(slope_spinbox)
 	direction_range.value_changed.connect(_on_direction_changed)
 	slope_slider.value_changed.connect(_on_slope_changed)
-	previous_color = DEFAULT_COLOR
 
 
 func picker_input(_event: InputEvent) -> void:
