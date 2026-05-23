@@ -9,6 +9,9 @@
 # Test projects
 /*.pxo
 
+# Readme stuff
+/demo_screenshot.png.import
+
 # Godot-specific ignores
 .import/
 .godot/
