@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://htr7ihvmx6e5"
-path="res://.godot/imported/icon(ORM).png-e10ab79de19c5b926c05b47ac0fe350a.ctex"
+uid="uid://muipaxqbojfg"
+path="res://.godot/imported/icon_normal.png-761181524e9ddf349d80bf9071360c49.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://src/Extensions/PBRToolkit/assets/icon/icon(ORM).png"
-dest_files=["res://.godot/imported/icon(ORM).png-e10ab79de19c5b926c05b47ac0fe350a.ctex"]
+source_file="res://src/Extensions/PBRToolkit/assets/icon/icon_normal.png"
+dest_files=["res://.godot/imported/icon_normal.png-761181524e9ddf349d80bf9071360c49.ctex"]
 
 [params]
 
@@ -21,17 +21,17 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
-roughness/mode=3
-roughness/src_normal="uid://exdsx576lbj3"
+roughness/mode=1
+roughness/src_normal=""
 process/channel_remap/red=0
 process/channel_remap/green=1
 process/channel_remap/blue=2
-process/channel_remap/alpha=3
-process/fix_alpha_border=true
+process/channel_remap/alpha=8
+process/fix_alpha_border=false
 process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false

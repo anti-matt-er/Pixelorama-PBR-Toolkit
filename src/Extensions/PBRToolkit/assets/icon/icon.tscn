@@ -1,10 +1,10 @@
 [gd_scene format=3 uid="uid://cwlc84bp6l48e"]
 
-[ext_resource type="Texture2D" uid="uid://dvpxhd78valk0" path="res://src/Extensions/PBRToolkit/assets/icon/icon(Albedo).png" id="1_cevew"]
 [ext_resource type="Script" uid="uid://b7upqc41ueuk6" path="res://src/Extensions/PBRToolkit/assets/icon/Icon.gd" id="1_upwi6"]
-[ext_resource type="Texture2D" uid="uid://cospimukyt2q0" path="res://src/Extensions/PBRToolkit/assets/icon/icon(Emission).png" id="2_upwi6"]
-[ext_resource type="Texture2D" uid="uid://exdsx576lbj3" path="res://src/Extensions/PBRToolkit/assets/icon/icon(Normal).png" id="3_6nskx"]
-[ext_resource type="Texture2D" uid="uid://htr7ihvmx6e5" path="res://src/Extensions/PBRToolkit/assets/icon/icon(ORM).png" id="4_dkfyl"]
+[ext_resource type="Texture2D" uid="uid://w7jksajg2mcu" path="res://src/Extensions/PBRToolkit/assets/icon/icon_albedo.png" id="2_6nskx"]
+[ext_resource type="Texture2D" uid="uid://ci4tt1dfly13g" path="res://src/Extensions/PBRToolkit/assets/icon/icon_emission.png" id="3_upwi6"]
+[ext_resource type="Texture2D" uid="uid://muipaxqbojfg" path="res://src/Extensions/PBRToolkit/assets/icon/icon_normal.png" id="4_dkfyl"]
+[ext_resource type="Texture2D" uid="uid://ciki6ghr07bce" path="res://src/Extensions/PBRToolkit/assets/icon/icon_orm.png" id="5_vc376"]
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_vc376"]
 size = Vector2(1, 1)
@@ -12,13 +12,13 @@ orientation = 2
 
 [sub_resource type="ORMMaterial3D" id="ORMMaterial3D_4g3xg"]
 transparency = 1
-albedo_texture = ExtResource("1_cevew")
-orm_texture = ExtResource("4_dkfyl")
+albedo_texture = ExtResource("2_6nskx")
+orm_texture = ExtResource("5_vc376")
 emission_enabled = true
-emission_texture = ExtResource("2_upwi6")
+emission_texture = ExtResource("3_upwi6")
 normal_enabled = true
 normal_scale = 0.5
-normal_texture = ExtResource("3_6nskx")
+normal_texture = ExtResource("4_dkfyl")
 texture_filter = 2
 
 [sub_resource type="Environment" id="Environment_klqtv"]
