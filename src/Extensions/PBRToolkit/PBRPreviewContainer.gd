@@ -27,6 +27,7 @@ class PBRData:
 	var group_button: TextureButton
 	var texture: ImageTexture
 	var default_image: Image
+	var alpha_enabled: bool
 	var process_image: Callable
 	
 	@warning_ignore("shadowed_variable")
@@ -38,6 +39,7 @@ class PBRData:
 		group_button: TextureButton,
 		texture: ImageTexture,
 		default_image: Image,
+		alpha_enabled: bool = false,
 		process_image: Callable = Callable()
 	) -> void:
 		self.layer_name = layer_name
@@ -45,6 +47,7 @@ class PBRData:
 		self.layer_button = layer_button
 		self.group_button = group_button
 		self.texture = texture
+		self.alpha_enabled = alpha_enabled
 		self.default_image = default_image
 		if process_image.is_null():
 			self.process_image = func(image: Image):
@@ -75,7 +78,8 @@ class PBRData:
 	%AlbedoLayerButton,
 	%AlbedoGroupButton,
 	pbr_preview_mesh.albedo,
-	pbr_preview_mesh.default_albedo
+	pbr_preview_mesh.default_albedo,
+	true
 )
 @onready var metallic := PBRData.new(
 	self,
@@ -121,12 +125,10 @@ class PBRData:
 	%NormalGroupButton,
 	pbr_preview_mesh.normal,
 	pbr_preview_mesh.default_bump,
+	false,
 	func(image: Image):
 		if bump_enabled[Global.current_project.get_instance_id()]:
-			image = image.duplicate()
 			image.bump_map_to_normal_map(bump_strength[Global.current_project.get_instance_id()])
-		
-		return image
 )
 
 var layers: Dictionary[int, Array] = {}
@@ -235,6 +237,7 @@ func deserialize_layers(dict: Dictionary, project: Project) -> void:
 	bump_strength[project_id] = settings.get("bump_strength", bump_strength.get(project_id, DEFAULT_BUMP_STRENGTH))
 	bump_slider.set_value_no_signal_update_display(bump_strength[project_id])
 	bump_slider.editable = bump_enabled[project_id]
+	normal.default_image = pbr_preview_mesh.default_bump if bump_enabled[project_id] else pbr_preview_mesh.default_normal
 	
 	var project_layers: Dictionary = metadata.get("PBRLayers", {})
 	serialized_layers[project_id] = project_layers
@@ -256,46 +259,47 @@ func select_layer_type(layer_type) -> void:
 		last_layer_selected = layer_type
 
 
-func get_layer_image(layer: BaseLayer, frame_index: int = Global.current_project.current_frame) -> Image:
+func get_layer_image(layer: BaseLayer, pbr_data: PBRData, frame_index: int = Global.current_project.current_frame) -> Image:
 	var project := Global.current_project
 	var frame := project.frames[frame_index]
-	var image := Image.new()
+	var image := project.new_empty_image()
 	var cel := frame.cels[project.layers.find(layer)]
 	var was_hidden := !layer.visible
 	
 	if was_hidden:
 		layer.visible = true
 	
+	var layer_image: Image
 	if layer is GroupLayer:
-		image.copy_from(layer.display_effects(cel, layer.blend_children(frame)))
+		layer_image = layer.display_effects(cel, layer.blend_children(frame))
 	else:
-		image.copy_from(layer.display_effects(cel))
+		layer_image = layer.display_effects(cel)
+	
+	if pbr_data.alpha_enabled:
+		image.copy_from(layer_image)
+	else:
+		image.fill(pbr_data.default_image.get_pixel(0, 0))
+		image.blend_rect(layer_image, Rect2i(Vector2i.ZERO, image.get_size()), Vector2i.ZERO)
 	
 	if was_hidden:
 		layer.visible = false
+	
+	pbr_data.process_image.call(image)
 	
 	return image
 
 
 func get_layer_pbr_image(layer_data: Dictionary, frame_index: int) -> Image:
 	if layer_data.has("layer"):
-		return layer_data.pbr.process_image.call(
-			get_layer_image(layer_data.layer, frame_index)
-		)
+		return get_layer_image(layer_data.layer, layer_data.pbr, frame_index)
 	else:
 		var project := Global.current_project
 		var image := ImageExtended.create_custom(
 			project.size.x, project.size.y, false, project.get_image_format(), project.is_indexed()
 		)
-		var r = layer_data.r.pbr.process_image.call(
-			get_layer_image(layer_data.r.layer, frame_index)
-		) if layer_data.has("r") else image
-		var g = layer_data.g.pbr.process_image.call(
-			get_layer_image(layer_data.g.layer, frame_index)
-		) if layer_data.has("g") else image
-		var b = layer_data.b.pbr.process_image.call(
-			get_layer_image(layer_data.b.layer, frame_index)
-		) if layer_data.has("b") else image
+		var r = get_layer_image(layer_data.r.layer, layer_data.r.pbr, frame_index) if layer_data.has("r") else image
+		var g = get_layer_image(layer_data.g.layer, layer_data.g.pbr, frame_index) if layer_data.has("g") else image
+		var b = get_layer_image(layer_data.b.layer, layer_data.b.pbr, frame_index) if layer_data.has("b") else image
 		
 		for x in range(project.size.x):
 			for y in range(project.size.y):
@@ -437,9 +441,7 @@ func _update_texture(layer_number: int, pbr_data: PBRData) -> void:
 		var layer := project_layers[layer_number-1]
 		selected_layers[current_project_id][pbr_data.layer_name] = layer
 		serialized_layers[current_project_id][pbr_data.layer_name] = layer_number-1
-		var image := get_layer_image(layer)
-		image = pbr_data.process_image.call(image)
-		pbr_data.texture.set_image(image)
+		pbr_data.texture.set_image(get_layer_image(layer, pbr_data))
 		
 		if layer == Global.current_project.layers[Global.current_project.current_layer]:
 			select_layer_type(pbr_data.layer_name)
@@ -580,7 +582,7 @@ func prepare_layers_for_export(pack_orm: bool) -> void:
 	project.frames = export_frames
 
 
-func toggle_bump(enabled: bool) -> void:
+func toggle_bump(enabled: bool, serialize := true) -> void:
 	var current_project_id := Global.current_project.get_instance_id()
 	bump_enabled[current_project_id] = enabled
 	bump_slider.editable = enabled
