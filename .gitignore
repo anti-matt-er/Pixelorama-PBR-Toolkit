@@ -6,8 +6,8 @@
 !src/Extensions/PBRToolkit/**
 !/*
 
-# Test project
-test.pxo
+# Test projects
+/*.pxo
 
 # Godot-specific ignores
 .import/
