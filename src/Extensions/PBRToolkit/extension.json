@@ -3,7 +3,7 @@
 	"display_name": "PBR Toolkit",
 	"description": "Create PBR (Physically Based Rendering) assets and preview them in realtime.",
 	"author": "anti-matt-er",
-	"version": "0.1",
+	"version": "1.0",
 	"supported_api_versions": [8],
 	"license": "MIT",
 	"nodes": [
