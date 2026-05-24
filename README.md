@@ -22,8 +22,8 @@ An extension for [Pixelorama](https://github.com/Orama-Interactive/Pixelorama) t
 - Export ORM texture (Ambient Occlusion, Roughness and Metallic packed into the RGB channels)
 - Supports individual layers or whole groups. For example you can have an "Albedo" group made up of several layers, not interfering with other layers outside the group
 - Dedicated color pickers:
- - Grayscale picker for single-channel textures
- - Normal-map color picker with angular inputs
+  - Grayscale picker for single-channel textures
+  - Normal-map color picker with angular inputs
 
 ## Planned Features
 
