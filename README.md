@@ -12,12 +12,12 @@ An extension for [Pixelorama](https://github.com/Orama-Interactive/Pixelorama) t
 
 - Realtime 3D preview - pan, zoom, rotate and choose between a cube mesh (with Minecraft-style UVs) or a simple plane that adapts to the canvas size
 - Supports the following texture maps:
- - Albedo (with alpha support)
- - Metallic
- - Roughness
- - Emission
- - Ambient Occlusion
- - Normal (Either painted manually, or bump-mapped from a grayscale height)
+  - Albedo (with alpha support)
+  - Metallic
+  - Roughness
+  - Emission
+  - Ambient Occlusion
+  - Normal (Either painted manually, or bump-mapped from a grayscale height)
 - Dedicated export - exports each texture map as a separate file
 - Export ORM texture (Ambient Occlusion, Roughness and Metallic packed into the RGB channels)
 - Supports individual layers or whole groups. For example you can have an "Albedo" group made up of several layers, not interfering with other layers outside the group
