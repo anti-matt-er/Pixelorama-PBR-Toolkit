@@ -29,7 +29,7 @@ func _create_export_path(
 	
 	# Append the PBR layer name to the project file name then use the orignal
 	# function to process the name as if it weren't split by layers
-	var original_file_name := project.file_name
+	var original_file_name = project.file_name
 	project.file_name += "_" + project.layers[layer].name.to_lower()
 	multifile = project.frames.size() > 1
 	var path := super(project.frames.size() > 1, project, frame, -1, actual_frame_index)

@@ -5,13 +5,14 @@ extends MeshInstance3D
 
 enum MeshType {PLANE, CUBE}
 
-@onready var material: StandardMaterial3D = material_override
+@onready var material: ShaderMaterial = material_override
 @onready var albedo := ImageTexture.new()
 @onready var metallic := ImageTexture.new()
 @onready var roughness := ImageTexture.new()
 @onready var emission := ImageTexture.new()
 @onready var ambient_occlusion := ImageTexture.new()
 @onready var normal := ImageTexture.new()
+@onready var custom := ImageTexture.new()
 
 @export_storage var plane_mesh: Mesh
 @export_storage var cube_mesh: Mesh
@@ -25,6 +26,7 @@ var default_emission: Image
 var default_ambient_occlusion: Image
 var default_normal: Image
 var default_bump: Image
+var default_custom: Image
 var selected_mesh := MeshType.CUBE
 var cube_disabled := false
 var previous_size := Vector2.ZERO
@@ -55,6 +57,7 @@ func _ready() -> void:
 	default_ambient_occlusion = white_image
 	default_normal = normal_image
 	default_bump = gray_50_image
+	default_custom = black_image
 	
 	albedo.set_image(default_albedo)
 	metallic.set_image(default_metallic)
@@ -62,19 +65,22 @@ func _ready() -> void:
 	emission.set_image(default_emission)
 	ambient_occlusion.set_image(default_ambient_occlusion)
 	normal.set_image(default_normal)
+	custom.set_image(default_custom)
 	
-	material.albedo_texture = albedo
-	material.metallic_texture = metallic
-	material.roughness_texture = roughness
-	material.emission_texture = emission
-	material.ao_texture = ambient_occlusion
-	material.normal_texture = normal
+	material.set_shader_parameter("albedo_texture", albedo)
+	material.set_shader_parameter("metallic_texture", metallic)
+	material.set_shader_parameter("roughness_texture", roughness)
+	material.set_shader_parameter("emission_texture", emission)
+	material.set_shader_parameter("ao_texture", ambient_occlusion)
+	material.set_shader_parameter("normal_texture", normal)
+	material.set_shader_parameter("custom_texture", custom)
 	
 	albedo.changed.connect(check_alpha)
 
 
 func check_alpha() -> void:
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if albedo.has_alpha() else BaseMaterial3D.TRANSPARENCY_DISABLED
+	#material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if albedo.has_alpha() else BaseMaterial3D.TRANSPARENCY_DISABLED
+	pass
 
 
 func generate_plane_mesh() -> void:
@@ -180,10 +186,12 @@ func select_mesh(type: MeshType) -> void:
 	match type:
 		MeshType.PLANE:
 			mesh = plane_mesh
-			material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			#material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			material.set_shader_parameter("cull_mode", 0);
 		MeshType.CUBE:
 			mesh = cube_mesh
-			material.cull_mode = BaseMaterial3D.CULL_BACK
+			#material.cull_mode = BaseMaterial3D.CULL_BACK
+			material.set_shader_parameter("cull_mode", 1);
 	
 	mesh_changed.emit()
 
