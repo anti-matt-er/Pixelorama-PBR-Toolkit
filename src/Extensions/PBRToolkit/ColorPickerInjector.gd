@@ -39,7 +39,8 @@ func _exit_tree() -> void:
 		custom_picker.queue_free()
 
 
-func _update_color(color: Color) -> void:
+func _update_color(color_info: Dictionary, button: int) -> void:
+	var color = color_info["color"]
 	set_deferred("previous_color", color)
 
 

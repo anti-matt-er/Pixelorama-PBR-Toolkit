@@ -297,7 +297,6 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 tooltip_text = "Strength of the generated normal map"
-focus_mode = 2
 theme_type_variation = &"ValueSlider"
 max_value = 32.0
 step = 0.1
@@ -310,3 +309,43 @@ stretch_margin_bottom = 3
 script = ExtResource("3_aq8s4")
 prefix = "Strength:"
 metadata/_custom_type_script = "uid://tfdhqto6j5j0"
+
+[node name="Custom" type="HBoxContainer" parent="VBox/CelSelectionContainer/VBox" unique_id=789029862]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="VBox/CelSelectionContainer/VBox/Custom" unique_id=882172906]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.5
+text = "Custom:"
+
+[node name="CustomOptionButton" type="OptionButton" parent="VBox/CelSelectionContainer/VBox/Custom" unique_id=240598599]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CustomLayerButton" type="TextureButton" parent="VBox/CelSelectionContainer/VBox/Custom" unique_id=222760681]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Create layer for Ambient Occlusion"
+accessibility_name = "Create ambient occlusion layer"
+
+[node name="CustomGroupButton" type="TextureButton" parent="VBox/CelSelectionContainer/VBox/Custom" unique_id=1982245526]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Create group for Ambient Occlusion"
+accessibility_name = "Create ambient occlusion group"
+
+[node name="Shader" type="HBoxContainer" parent="VBox/CelSelectionContainer/VBox" unique_id=1534653574]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="VBox/CelSelectionContainer/VBox/Shader" unique_id=444962925]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.5
+text = "Shader:"
+
+[node name="ShaderOptionButton" type="OptionButton" parent="VBox/CelSelectionContainer/VBox/Shader" unique_id=1931088348]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3

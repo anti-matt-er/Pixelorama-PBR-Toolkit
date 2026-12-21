@@ -1,13 +1,14 @@
 [gd_scene format=4 uid="uid://tfxams5mx4pg"]
 
 [ext_resource type="Script" uid="uid://b3ymddtdxadbk" path="res://src/Extensions/PBRToolkit/PBRPreviewMesh.gd" id="1_1ih51"]
+[ext_resource type="Shader" uid="uid://yupjcqlun7pw" path="res://src/Extensions/PBRToolkit/PBRShader.gdshader" id="1_57yo5"]
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_h0467"]
-metallic = 1.0
-emission_enabled = true
-normal_enabled = true
-ao_enabled = true
-texture_filter = 0
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hkycq"]
+render_priority = 0
+shader = ExtResource("1_57yo5")
+shader_parameter/heightmap_enabled = false
+shader_parameter/heightmap_scale = 5.0
+shader_parameter/cull_mode = 1
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_hkycq"]
 _surfaces = [{
@@ -36,7 +37,7 @@ _surfaces = [{
 }]
 
 [node name="PBRPreviewMesh" type="MeshInstance3D" unique_id=297023072]
-material_override = SubResource("StandardMaterial3D_h0467")
+material_override = SubResource("ShaderMaterial_hkycq")
 mesh = SubResource("ArrayMesh_hkycq")
 script = ExtResource("1_1ih51")
 plane_mesh = SubResource("ArrayMesh_57yo5")

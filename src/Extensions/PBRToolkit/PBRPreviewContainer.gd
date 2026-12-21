@@ -19,6 +19,7 @@ const NEW_LAYER_ICON := preload("res://assets/graphics/layers/new.png")
 const NEW_GROUP_ICON := preload("res://assets/graphics/layers/group_new.png")
 const PREVIEW_PLANE_ICON := preload("res://assets/graphics/tools/rectangletool.png")
 const PREVIEW_CUBE_ICON := preload("res://assets/graphics/tools/isometricboxtool.png")
+const DEFAULT_SHADER := preload("res://src/Extensions/PBRToolkit/PBRShader.gdshader")
 
 class PBRData:
 	var layer_name: String
@@ -68,6 +69,7 @@ class PBRData:
 @onready var preview_cube_button: TextureButton = %PreviewCubeButton
 @onready var bump_checkbox: CheckBox = %BumpCheckbox
 @onready var bump_slider: ValueSlider = %BumpSlider
+@onready var shader_option: OptionButton = %ShaderOptionButton
 @onready var pbr_preview_mesh: PBRPreviewMesh = %PBRPreviewMesh
 @onready var camera: Camera3D = %Camera
 @onready var initial_camera_pos := camera.position
@@ -130,6 +132,15 @@ class PBRData:
 		if bump_enabled[Global.current_project.get_instance_id()]:
 			image.bump_map_to_normal_map(bump_strength[Global.current_project.get_instance_id()])
 )
+@onready var custom := PBRData.new(
+	self,
+	"Custom",
+	%CustomOptionButton,
+	%CustomLayerButton,
+	%CustomGroupButton,
+	pbr_preview_mesh.custom,
+	pbr_preview_mesh.default_custom
+)
 
 var layers: Dictionary[int, Array] = {}
 var selected_layers: Dictionary[int, Dictionary] = {}
@@ -153,7 +164,7 @@ func _ready() -> void:
 	_setup_ui()
 	
 	for layer: PBRData in [
-		albedo, metallic, roughness, emission, ambient_occlusion, normal
+		albedo, metallic, roughness, emission, ambient_occlusion, normal, custom
 	]:
 		pbr_lookup[layer.layer_name] = layer
 	
@@ -195,6 +206,14 @@ func _setup_ui() -> void:
 	bump_checkbox.toggled.connect(toggle_bump)
 	bump_slider.value_changed.connect(set_bump_strength)
 	
+	shader_option.pressed.connect(update_shader_options)
+	shader_option.item_selected.connect(set_shader)
+	# allow reselect so we can force re-loading the shader after making changes to the shader file
+	shader_option.allow_reselect = true 
+	# show the default shader as selected in the option button
+	update_shader_options()
+	shader_option.select(0)
+	
 	var transparent_checker: ColorRect = TRANSPARENT_CHECKER_SCENE.instantiate()
 	transparent_checker.set_anchors_preset(Control.PRESET_FULL_RECT)
 	preview_container.add_child(transparent_checker)
@@ -203,18 +222,22 @@ func _setup_ui() -> void:
 	preview_reset_button.texture_normal = RELOAD_ICON
 	preview_plane_button.texture_normal = PREVIEW_PLANE_ICON
 	preview_cube_button.texture_normal = PREVIEW_CUBE_ICON
+	
 	albedo.layer_button.texture_normal = NEW_LAYER_ICON
 	metallic.layer_button.texture_normal = NEW_LAYER_ICON
 	roughness.layer_button.texture_normal = NEW_LAYER_ICON
 	emission.layer_button.texture_normal = NEW_LAYER_ICON
 	ambient_occlusion.layer_button.texture_normal = NEW_LAYER_ICON
 	normal.layer_button.texture_normal = NEW_LAYER_ICON
+	custom.layer_button.texture_normal = NEW_LAYER_ICON
+	
 	albedo.group_button.texture_normal = NEW_GROUP_ICON
 	metallic.group_button.texture_normal = NEW_GROUP_ICON
 	roughness.group_button.texture_normal = NEW_GROUP_ICON
 	emission.group_button.texture_normal = NEW_GROUP_ICON
 	ambient_occlusion.group_button.texture_normal = NEW_GROUP_ICON
 	normal.group_button.texture_normal = NEW_GROUP_ICON
+	custom.group_button.texture_normal = NEW_GROUP_ICON
 
 
 func _on_project_data_changed(_project: Project) -> void:
@@ -403,7 +426,8 @@ func _update_layers() -> void:
 		roughness.option_button,
 		emission.option_button,
 		ambient_occlusion.option_button,
-		normal.option_button
+		normal.option_button,
+		custom.option_button
 	]:
 		option_button.clear()
 		option_button.add_item("")
@@ -425,6 +449,8 @@ func _update_layers() -> void:
 			ambient_occlusion.option_button.select(project_layers.find(selected.AO)+1)
 		if selected.has("Normal") and selected.Normal and project_layers.has(selected.Normal):
 			normal.option_button.select(project_layers.find(selected.Normal)+1)
+		if selected.has("Custom") and selected.Custom and project_layers.has(selected.Custom):
+			custom.option_button.select(project_layers.find(selected.Custom)+1)
 
 
 func _update_texture(layer_number: int, pbr_data: PBRData) -> void:
@@ -464,6 +490,7 @@ func _update_all_textures(force := false) -> void:
 	_update_texture.call_deferred(emission.option_button.selected, emission)
 	_update_texture.call_deferred(ambient_occlusion.option_button.selected, ambient_occlusion)
 	_update_texture.call_deferred(normal.option_button.selected, normal)
+	_update_texture.call_deferred(custom.option_button.selected, custom)
 	
 	set_deferred(&"updating_textures", false)
 
@@ -528,6 +555,11 @@ func prepare_layers_for_export(pack_orm: bool) -> void:
 			layers_to_export["Normal"] = {
 				"layer": selected["Normal"],
 				"pbr": normal
+			}
+		if selected.has("Custom") and selected["Custom"]:
+			layers_to_export["Custom"] = {
+				"layer": selected["Custom"],
+				"pbr": custom
 			}
 		if selected.has("AO") and selected["AO"]:
 			orm["r"] = {
@@ -603,6 +635,37 @@ func set_bump_strength(value: float) -> void:
 	})
 	_update_texture(normal.option_button.selected, normal)
 
+func update_shader_options() -> void:
+	# load all 'spatial' shaders as options of the OptionButton
+	var import := ExtensionsApi.ImportAPI.new()
+	var openSave := import.open_save_autoload()
+	var shader_names := ["DefaultPBRShader"]
+	for file_name in DirAccess.get_files_at(openSave.SHADERS_DIRECTORY):
+		var file_path := openSave.SHADERS_DIRECTORY.path_join(file_name)
+		var file := load(file_path)
+		if file is Shader:
+			var shader : Shader = file
+			if shader.get_mode() == Shader.MODE_SPATIAL:
+				var shader_name := file_path.get_file().get_basename()
+				shader_names.append(shader_name)
+	shader_option.item_count = len(shader_names)
+	for i in range(shader_names.size()):
+		shader_option.set_item_text(i, shader_names[i])
+	
+func set_shader(selected_index: int) -> void:
+	var shader_name := shader_option.get_item_text(selected_index)
+	print("Selected index ", selected_index)
+	if selected_index <= 0:
+		#var shaderMaterial : ShaderMaterial = material
+		pbr_preview_mesh.material.shader = DEFAULT_SHADER
+	else:
+		var import := ExtensionsApi.ImportAPI.new()
+		var openSave := import.open_save_autoload()
+		var file_path := openSave.SHADERS_DIRECTORY.path_join(shader_name+".gdshader")
+		#var file := load(file_path)
+		# re-load the shader so changes made to the shader are updated
+		var file := ResourceLoader.load(file_path, "Shader", ResourceLoader.CACHE_MODE_REPLACE)
+		pbr_preview_mesh.material.shader = file
 
 func _change_preview_mesh(type: PBRPreviewMesh.MeshType) -> void:
 	pbr_preview_mesh.select_mesh(type)

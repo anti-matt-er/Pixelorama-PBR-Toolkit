@@ -24,6 +24,8 @@ An extension for [Pixelorama](https://github.com/Orama-Interactive/Pixelorama) t
 - Dedicated color pickers:
   - Grayscale picker for single-channel textures
   - Normal-map color picker with angular inputs
+- Preview custom spatial shaders on the preview plane/cube (custom shaders must contain all the uniforms also in the src/Extensions/PBRToolkit/PBRShader.gdshader shader, which is used by default)
+
 
 ## Planned Features
 
@@ -33,3 +35,6 @@ If there's interest in this extension I plan on implementing the following:
 - Allow arbitrary channel-packing. So you can select which channels each texture gets mapped to
 - Parralax map texture
 - Custom preview mesh import
+
+## Version
+.pck built with Godot 4.7.1 and Pixelorama 1.2.4 as an internal extension
